@@ -93,5 +93,14 @@
             Maximum="99999"
             Minimum="0"
             Value="{x:Bind Details.Losses, Mode=TwoWay}" />
+        <NumberBox
+            Grid.Row="4"
+            Grid.Column="2"
+            Header="Decay (days)"
+            PlaceholderText="Unknown"
+            Minimum="0"
+            Maximum="{x:Bind Details.MaxDecayDays, Mode=OneWay}"
+            Value="{x:Bind Details.DecayDays, Mode=TwoWay}"
+            Visibility="{x:Bind Details.ShowDecay, Mode=OneWay}" />
     </Grid>
 </UserControl>

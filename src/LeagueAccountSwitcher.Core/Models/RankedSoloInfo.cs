@@ -11,6 +11,26 @@ public sealed record RankedSoloInfo
     public int LeaguePoints { get; init; }
     public int Wins { get; init; }
     public int Losses { get; init; }
+    public DateOnly? EstimatedDecayDate { get; init; }
+
+    [JsonIgnore]
+    public int MaxDecayDays => IsProvisional ? 0 : NormalizedTier == "DIAMOND" ? 28 : IsApexTier ? 14 : 0;
+
+    public int? DaysToDecay(DateOnly today) =>
+        MaxDecayDays > 0 && EstimatedDecayDate is { } date ? date.DayNumber - today.DayNumber : null;
+
+    public RankedSoloInfo WithDecayDays(int? days, DateOnly today) => this with
+    {
+        EstimatedDecayDate = MaxDecayDays > 0 && days is >= 0 && days <= MaxDecayDays
+            ? today.AddDays(days.Value) : null
+    };
+
+    public RankedSoloInfo PreserveDecayFrom(RankedSoloInfo previous) =>
+        EstimatedDecayDate is null && MaxDecayDays > 0 && MaxDecayDays == previous.MaxDecayDays
+        && Wins == previous.Wins && Losses == previous.Losses
+            ? this with { EstimatedDecayDate = previous.EstimatedDecayDate }
+            : this;
+
     public bool IsProvisional { get; init; }
 
     [JsonIgnore]

@@ -11,6 +11,7 @@ public sealed class TrayIconService : IDisposable
     private const uint WmLButtonUp = 0x0202;
     private const uint WmLButtonDblClk = 0x0203;
     private const uint WmRButtonUp = 0x0205;
+    private const uint NinBalloonUserClick = WmUser + 5;
     private const uint WmContextMenu = 0x007B;
 
     private const uint NimAdd = 0x00000000;
@@ -18,6 +19,7 @@ public sealed class TrayIconService : IDisposable
     private const uint NimDelete = 0x00000002;
     private const uint NifMessage = 0x00000001;
     private const uint NifIcon = 0x00000002;
+    private const uint NifInfo = 0x10;
     private const uint NifTip = 0x00000004;
 
     private const uint ImageIcon = 1;
@@ -115,6 +117,24 @@ public sealed class TrayIconService : IDisposable
         _hIcon = LoadImageW(IntPtr.Zero, iconPath, ImageIcon, cx, cy, LrLoadFromFile);
     }
 
+    public bool ShowDecayReminder(string message)
+    {
+        if (!_added)
+            return false;
+
+        var data = new NOTIFYICONDATAW
+        {
+            cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
+            hWnd = _hwnd,
+            uID = 1,
+            uFlags = NifInfo,
+            szInfoTitle = "Solo/Duo decay reminder",
+            szInfo = message.Length > 255 ? message[..255] : message,
+            dwInfoFlags = 0x01 | 0x10 | 0x80, // Information, silent, respect quiet time
+        };
+        return Shell_NotifyIconW(NimModify, ref data);
+    }
+
     private void AddOrUpdateTrayIcon(bool add, string tooltip)
     {
         if (_hwnd == IntPtr.Zero || _hIcon == IntPtr.Zero)
@@ -147,7 +167,7 @@ public sealed class TrayIconService : IDisposable
         if (msg == WmTrayCallback)
         {
             var eventId = (uint)(lParam.ToInt64() & 0xFFFF);
-            if (eventId is WmLButtonUp or WmLButtonDblClk)
+            if (eventId is WmLButtonUp or WmLButtonDblClk or NinBalloonUserClick)
             {
                 _dispatcher.TryEnqueue(() => _onOpen());
             }

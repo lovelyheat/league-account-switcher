@@ -11,6 +11,8 @@
 
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="DecayWarningFill" Color="#5C411C" />
+                    <SolidColorBrush x:Key="DecayUrgentFill" Color="#682E37" />
                     <SolidColorBrush x:Key="ActiveFill" Color="#203E34" />
                     <SolidColorBrush x:Key="ActiveText" Color="#A1E6BE" />
                     <SolidColorBrush x:Key="RegionFill" Color="#263A52" />
@@ -18,6 +20,8 @@
                     <SolidColorBrush x:Key="PillText" Color="#F0F0F0" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="DecayWarningFill" Color="#FFE9B8" />
+                    <SolidColorBrush x:Key="DecayUrgentFill" Color="#FFDDE0" />
                     <SolidColorBrush x:Key="ActiveFill" Color="#DCF3E6" />
                     <SolidColorBrush x:Key="ActiveText" Color="#155D39" />
                     <SolidColorBrush x:Key="RegionFill" Color="#E1EDFC" />
@@ -25,6 +29,8 @@
                     <SolidColorBrush x:Key="PillText" Color="#202020" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="DecayWarningFill" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="DecayUrgentFill" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="ActiveFill" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="ActiveText" Color="{ThemeResource SystemColorWindowTextColor}" />
                     <SolidColorBrush x:Key="RegionFill" Color="{ThemeResource SystemColorWindowColor}" />

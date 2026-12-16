@@ -24,6 +24,7 @@ public sealed partial class AccountItemViewModel : ObservableObject
     [ObservableProperty] private string _level = string.Empty;
     [ObservableProperty] private string _tier = "UNRANKED";
     [ObservableProperty] private string _rank = string.Empty;
+    [ObservableProperty] private DecayBadge _decay = DecayBadge.Hidden;
     [ObservableProperty] private string _winLoss = string.Empty;
     [ObservableProperty] private string _syncedText = string.Empty;
     [ObservableProperty] private string _avatarPath = string.Empty;
@@ -70,6 +71,7 @@ public sealed partial class AccountItemViewModel : ObservableObject
         var hasRank = Record.HasRankData || Record.RankedSolo.IsRanked || Record.RankedSolo.TotalGames > 0;
         Tier = hasRank ? Record.RankedSolo.NormalizedTier : "UNRANKED";
         Rank = hasRank ? Record.RankedSolo.FormattedRank : "Not synced";
+        UpdateDecay();
         WinLoss = hasRank ? Record.RankedSolo.FormattedRecord : string.Empty;
         SyncedText = Record.LastSyncedAt is { } at
             ? hasRank
@@ -81,6 +83,9 @@ public sealed partial class AccountItemViewModel : ObservableObject
 
         _ = LoadAvatarAsync();
     }
+
+    public void UpdateDecay() =>
+        Decay = DecayBadge.For(Record.RankedSolo, DateOnly.FromDateTime(DateTime.Today));
 
     private async Task LoadAvatarAsync()
     {

@@ -359,7 +359,7 @@ public sealed class AccountCoordinator(IAccountStore store, IRiotClientService r
             a.ProfileIconId = icon;
         if (rank is not null)
         {
-            a.RankedSolo = rank;
+            a.RankedSolo = rank.PreserveDecayFrom(a.RankedSolo);
             a.HasRankData = true;
         }
 
@@ -420,7 +420,7 @@ public sealed class AccountCoordinator(IAccountStore store, IRiotClientService r
     {
         var snapshot = (Settings.RiotClientPathOverride, Settings.LeagueClientPathOverride,
             Settings.LaunchTarget, Settings.Theme, Settings.ColoredRankText,
-            Settings.AutoSyncWithLcu, Settings.MinimizeToTrayOnClose, Settings.ProtectedRiotApiKey);
+            Settings.AutoSyncWithLcu, Settings.MinimizeToTrayOnClose, Settings.DecayAlerts, Settings.ProtectedRiotApiKey);
 
         update(Settings);
         try
@@ -431,7 +431,7 @@ public sealed class AccountCoordinator(IAccountStore store, IRiotClientService r
         {
             (Settings.RiotClientPathOverride, Settings.LeagueClientPathOverride,
                 Settings.LaunchTarget, Settings.Theme, Settings.ColoredRankText,
-                Settings.AutoSyncWithLcu, Settings.MinimizeToTrayOnClose, Settings.ProtectedRiotApiKey) = snapshot;
+                Settings.AutoSyncWithLcu, Settings.MinimizeToTrayOnClose, Settings.DecayAlerts, Settings.ProtectedRiotApiKey) = snapshot;
             throw;
         }
 

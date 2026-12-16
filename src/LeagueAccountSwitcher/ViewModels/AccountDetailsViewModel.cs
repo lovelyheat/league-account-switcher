@@ -22,6 +22,9 @@ public sealed partial class AccountDetailsViewModel : ObservableObject
     private readonly double _initialLeaguePoints;
     private readonly double _initialWins;
     private readonly double _initialLosses;
+    private readonly double _initialDecayDays;
+    private readonly bool _provisional;
+    [ObservableProperty] private double _decayDays;
 
     [ObservableProperty] private string _alias;
     [ObservableProperty] private string _gameName;
@@ -34,7 +37,7 @@ public sealed partial class AccountDetailsViewModel : ObservableObject
     [ObservableProperty] private string? _division;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRanked), nameof(HasDivision))]
+    [NotifyPropertyChangedFor(nameof(IsRanked), nameof(HasDivision), nameof(MaxDecayDays), nameof(ShowDecay))]
     private string? _tier;
 
     public AccountDetailsViewModel(AccountRecord source)
@@ -51,13 +54,33 @@ public sealed partial class AccountDetailsViewModel : ObservableObject
         _initialLeaguePoints = _leaguePoints = rank.LeaguePoints;
         _initialWins = _wins = rank.Wins;
         _initialLosses = _losses = rank.Losses;
+        _provisional = rank.IsProvisional;
+        _initialDecayDays = _decayDays = rank.DaysToDecay(DateOnly.FromDateTime(DateTime.Today)) is >= 0 and var days
+            ? days : double.NaN;
     }
 
     public bool IsRanked => Tier is not (null or "Unranked");
     public bool HasDivision => IsRanked && Tier is not ("Master" or "Grandmaster" or "Challenger");
 
+    public double MaxDecayDays => new RankedSoloInfo { Tier = Tier ?? "", IsProvisional = _provisional }.MaxDecayDays;
+    public bool ShowDecay => MaxDecayDays > 0;
+
+    private void ApplyDecay(AccountRecord target)
+    {
+        if (Tier == _initialTier && SameNumber(DecayDays, _initialDecayDays))
+        {
+            if (!SameNumber(Wins, _initialWins) || !SameNumber(Losses, _initialLosses))
+                target.RankedSolo = target.RankedSolo with { EstimatedDecayDate = null };
+            return;
+        }
+
+        target.RankedSolo = target.RankedSolo.WithDecayDays(
+            double.IsFinite(DecayDays) ? ToCount(DecayDays) : null, DateOnly.FromDateTime(DateTime.Today));
+    }
+
     partial void OnTierChanged(string? value)
     {
+        DecayDays = value == _initialTier ? _initialDecayDays : double.NaN;
         if (HasDivision)
             Division ??= "IV";
     }
@@ -86,6 +109,7 @@ public sealed partial class AccountDetailsViewModel : ObservableObject
             ApplyRankTo(target);
             target.HasRankData = true;
         }
+        ApplyDecay(target);
     }
 
     public void ApplyChangesTo(AccountRecord target)
@@ -152,6 +176,7 @@ public sealed partial class AccountDetailsViewModel : ObservableObject
             target.RankedSolo = updated;
             target.HasRankData = true;
         }
+        ApplyDecay(target);
     }
 
     private (string Name, string Tag) ParseRiotId()

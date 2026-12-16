@@ -79,10 +79,42 @@
                 </Grid.ColumnDefinitions>
                 <controls:RankEmblemControl Tier="{x:Bind Account.Tier, Mode=OneWay}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="Solo/Duo" />
+                    <Grid ColumnSpacing="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Solo/Duo" />
+                        <Grid
+                            Grid.Column="1"
+                            HorizontalAlignment="Left"
+                            ToolTipService.ToolTip="{x:Bind Account.Decay.Hint, Mode=OneWay}"
+                            Visibility="{x:Bind Account.Decay.IsVisible, Mode=OneWay}">
+                            <Rectangle Style="{StaticResource PillStyle}" />
+                            <Rectangle Style="{StaticResource PillStyle}" Fill="{ThemeResource ActiveFill}" Visibility="{x:Bind Account.Decay.IsNormal, Mode=OneWay}" />
+                            <Rectangle Style="{StaticResource PillStyle}" Fill="{ThemeResource DecayWarningFill}" Visibility="{x:Bind Account.Decay.IsWarning, Mode=OneWay}" />
+                            <Rectangle Style="{StaticResource PillStyle}" Fill="{ThemeResource DecayUrgentFill}" Visibility="{x:Bind Account.Decay.IsUrgent, Mode=OneWay}" />
+                            <Grid Margin="5,2" ColumnSpacing="3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon AutomationProperties.AccessibilityView="Raw" FontSize="12" Glyph="&#xE823;" Foreground="{ThemeResource PillText}" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    AutomationProperties.Name="{x:Bind Account.Decay.Hint, Mode=OneWay}"
+                                    Foreground="{ThemeResource PillText}"
+                                    FontWeight="SemiBold"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind Account.Decay.Label, Mode=OneWay}"
+                                    TextWrapping="Wrap" />
+                            </Grid>
+                        </Grid>
+                    </Grid>
                     <TextBlock
                         Foreground="{x:Bind controls:TierPalette.TextBrush(Account.Tier, ActualTheme, Account.Owner.ColoredRankText), Mode=OneWay}"
                         Style="{StaticResource BodyStrongTextBlockStyle}"

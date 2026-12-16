@@ -36,6 +36,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly DispatcherQueueTimer _pollTimer;
     private readonly DispatcherQueueTimer _bannerTimer;
     private readonly Dictionary<AccountRecord, AccountItemViewModel> _items = [];
+    private DateTimeOffset _nextDecayCheck;
+    public Func<string, bool>? ShowDecayReminder { get; set; }
     private bool _isPolling;
     private bool _leagueRunning;
     private bool _hasSession;
@@ -203,6 +205,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 UpdateLiveState(item);
 
             await _accounts.FollowLiveSessionAsync();
+
+            var now = DateTimeOffset.Now;
+            if (now >= _nextDecayCheck)
+            {
+                _nextDecayCheck = now.AddMinutes(1);
+                foreach (var item in _items.Values)
+                    item.UpdateDecay();
+
+                if (_accounts.Settings.DecayReminder(_accounts.Accounts, now) is { } message
+                    && ShowDecayReminder?.Invoke(message) == true)
+                    await _accounts.UpdateSettingsAsync(settings => settings.LastDecayAlertAt = now);
+            }
         }
         catch (Exception ex)
         {

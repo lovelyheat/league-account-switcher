@@ -74,6 +74,15 @@
                 Header="Keep running in the tray when closed"
                 IsOn="{x:Bind ViewModel.MinimizeToTray, Mode=TwoWay}" />
 
+            <StackPanel Spacing="2">
+                <ToggleSwitch Header="Solo/Duo decay alerts" IsOn="{x:Bind ViewModel.DecayAlerts, Mode=TwoWay}" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="Get one silent reminder per 24 hours for Diamond+ accounts with 2 days or less remaining. Works while the app is open or in the tray."
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
             <StackPanel Spacing="4">
                 <PasswordBox
                     Header="Riot Developer API key (optional)"

@@ -19,6 +19,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private int _launchIndex;
     [ObservableProperty] private int _themeIndex;
     [ObservableProperty] private bool _coloredRankText;
+    [ObservableProperty] private bool _decayAlerts;
     [ObservableProperty] private bool _autoSync;
     [ObservableProperty] private bool _minimizeToTray;
     [ObservableProperty] private string _apiKey;
@@ -34,6 +35,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _launchIndex = (int)settings.LaunchTarget;
         _themeIndex = (int)settings.Theme;
         _coloredRankText = settings.ColoredRankText;
+        _decayAlerts = settings.DecayAlerts;
         _autoSync = settings.AutoSyncWithLcu;
         _minimizeToTray = settings.MinimizeToTrayOnClose;
         _originalKey = _apiKey = store.UnprotectSecret(settings.ProtectedRiotApiKey) ?? string.Empty;
@@ -83,6 +85,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 settings.LaunchTarget = (LaunchTarget)LaunchIndex;
                 settings.Theme = (AppThemePreference)ThemeIndex;
                 settings.ColoredRankText = ColoredRankText;
+                settings.DecayAlerts = DecayAlerts;
                 settings.AutoSyncWithLcu = AutoSync;
                 settings.MinimizeToTrayOnClose = MinimizeToTray;
                 settings.ProtectedRiotApiKey = protectedKey;

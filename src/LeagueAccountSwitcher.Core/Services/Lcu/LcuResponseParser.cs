@@ -62,6 +62,11 @@ public static class LcuResponseParser
         if (!info.IsRanked)
             return info with { Tier = "UNRANKED" };
 
+        if (queue.TryGetProperty("warnings", out var warnings) && warnings.ValueKind == JsonValueKind.Object
+            && warnings.TryGetProperty("daysUntilDecay", out var days) && days.ValueKind == JsonValueKind.Number
+            && days.TryGetInt32(out var count))
+            info = info.WithDecayDays(count, DateOnly.FromDateTime(DateTime.Today));
+
         var division = GetString(queue, divisionProperty)?.ToUpperInvariant();
         return info with
         {

@@ -55,6 +55,7 @@ public sealed partial class MainWindow : Window
             getActiveAccountId: () => _coordinator.Settings.ActiveAccountId,
             canSwitch: () => ViewModel.CanInteract);
 
+        ViewModel.ShowDecayReminder = _tray.ShowDecayReminder;
         _coordinator.Changed += OnCoordinatorChanged;
 
         AppWindow.Closing += (_, args) =>
