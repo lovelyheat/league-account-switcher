@@ -9,24 +9,27 @@ public static class TierPalette
 {
     private static readonly AccessibilitySettings Accessibility = new();
 
-    public static Brush TextBrush(string? tier, ElementTheme theme)
+    public static Brush TextBrush(string? tier, ElementTheme theme, bool colored)
     {
         if (Accessibility.HighContrast)
             return (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
 
+        if (!colored)
+            return new SolidColorBrush(theme == ElementTheme.Dark ? ColorHelper.FromArgb(255, 240, 240, 240) : ColorHelper.FromArgb(255, 32, 32, 32));
+
         var (onLight, onDark) = tier switch
         {
-            "IRON" => (0x5C5552u, 0xB9AFAAu),
-            "BRONZE" => (0x8A4B24u, 0xE0A275u),
-            "SILVER" => (0x4F6272u, 0xB8C9D6u),
-            "GOLD" => (0x7D5700u, 0xF0C05Au),
-            "PLATINUM" => (0x0B6660u, 0x5FD3C8u),
-            "EMERALD" => (0x0B6B3Au, 0x4ADE80u),
-            "DIAMOND" => (0x2456B8u, 0x8AB4FFu),
-            "MASTER" => (0x7B2FB5u, 0xD29BFFu),
-            "GRANDMASTER" => (0xB3202Au, 0xFF8F8Fu),
-            "CHALLENGER" => (0x05617Au, 0x7DE3F4u),
-            _ => (0x5B6472u, 0xA3ADBBu),
+            "IRON" => (0x655951u, 0xCCBDB4u),
+            "BRONZE" => (0x86471Eu, 0xE8AD82u),
+            "SILVER" => (0x465E71u, 0xC3D3E1u),
+            "GOLD" => (0x795100u, 0xEBC775u),
+            "PLATINUM" => (0x146561u, 0x86D7CFu),
+            "EMERALD" => (0x14633Eu, 0x84DCA8u),
+            "DIAMOND" => (0x2D54A0u, 0xA2C3FFu),
+            "MASTER" => (0x713B99u, 0xD8B1FAu),
+            "GRANDMASTER" => (0xA52D3Cu, 0xFFA6AFu),
+            "CHALLENGER" => (0x116078u, 0x9BDDEEu),
+            _ => (0x515D6Du, 0xB9C2CFu),
         };
 
         var rgb = theme == ElementTheme.Dark ? onDark : onLight;

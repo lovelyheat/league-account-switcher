@@ -21,6 +21,7 @@ public sealed class AppSettings
     public AppThemePreference Theme { get; set; } = AppThemePreference.System;
     public bool AutoSyncWithLcu { get; set; } = true;
     public bool MinimizeToTrayOnClose { get; set; }
+    public bool ColoredRankText { get; set; }
     public string? ActiveAccountId { get; set; }
     public string? ProtectedRiotApiKey { get; set; }
 }

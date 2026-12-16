@@ -12,13 +12,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IAccountStore _store;
     private readonly IRiotClientService _riot;
     private readonly string _originalKey;
-
     [ObservableProperty] private string _detectedRiotPath = "Detecting…";
     [ObservableProperty] private string _detectedLeaguePath = "Detecting…";
     [ObservableProperty] private string _riotPath;
     [ObservableProperty] private string _leaguePath;
     [ObservableProperty] private int _launchIndex;
     [ObservableProperty] private int _themeIndex;
+    [ObservableProperty] private bool _coloredRankText;
     [ObservableProperty] private bool _autoSync;
     [ObservableProperty] private bool _minimizeToTray;
     [ObservableProperty] private string _apiKey;
@@ -33,6 +33,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _leaguePath = settings.LeagueClientPathOverride ?? string.Empty;
         _launchIndex = (int)settings.LaunchTarget;
         _themeIndex = (int)settings.Theme;
+        _coloredRankText = settings.ColoredRankText;
         _autoSync = settings.AutoSyncWithLcu;
         _minimizeToTray = settings.MinimizeToTrayOnClose;
         _originalKey = _apiKey = store.UnprotectSecret(settings.ProtectedRiotApiKey) ?? string.Empty;
@@ -81,6 +82,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 settings.LeagueClientPathOverride = leaguePath;
                 settings.LaunchTarget = (LaunchTarget)LaunchIndex;
                 settings.Theme = (AppThemePreference)ThemeIndex;
+                settings.ColoredRankText = ColoredRankText;
                 settings.AutoSyncWithLcu = AutoSync;
                 settings.MinimizeToTrayOnClose = MinimizeToTray;
                 settings.ProtectedRiotApiKey = protectedKey;

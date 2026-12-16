@@ -7,6 +7,9 @@
     xmlns:h="using:LeagueAccountSwitcher.Helpers">
 
     <Border Style="{StaticResource CardStyle}" Padding="14,12">
+        <Border.CacheMode>
+            <BitmapCache />
+        </Border.CacheMode>
         <Grid ColumnSpacing="10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -28,7 +31,7 @@
                     Margin="0,0,-2,-2"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Bottom"
-                    Fill="{ThemeResource SystemFillColorSuccessBrush}"
+                    Fill="{ThemeResource ActiveText}"
                     Stroke="{ThemeResource SolidBackgroundFillColorBaseBrush}"
                     StrokeThickness="2"
                     Visibility="{x:Bind Account.IsActive, Mode=OneWay}" />
@@ -50,26 +53,18 @@
                     Visibility="{x:Bind h:Ui.VisibleIfText(Account.Subtitle), Mode=OneWay}" />
 
                 <StackPanel Margin="0,4,0,0" Orientation="Horizontal" Spacing="4">
-                    <Border
-                        Style="{StaticResource PillStyle}"
-                        Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}">
-                        <TextBlock
-                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                            Style="{StaticResource PillTextStyle}"
-                            Text="{x:Bind Account.Region, Mode=OneWay}" />
-                    </Border>
-                    <Border Style="{StaticResource PillStyle}">
+                    <Grid>
+                        <Rectangle Style="{StaticResource PillStyle}" Fill="{ThemeResource RegionFill}" />
+                        <TextBlock Style="{StaticResource PillTextStyle}" Text="{x:Bind Account.Region, Mode=OneWay}" />
+                    </Grid>
+                    <Grid>
+                        <Rectangle Style="{StaticResource PillStyle}" />
                         <TextBlock Style="{StaticResource PillTextStyle}" Text="{x:Bind Account.Level, Mode=OneWay}" />
-                    </Border>
-                    <Border
-                        Style="{StaticResource PillStyle}"
-                        Background="{ThemeResource SystemFillColorSuccessBackgroundBrush}"
-                        Visibility="{x:Bind Account.IsActive, Mode=OneWay}">
-                        <TextBlock
-                            Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                            Style="{StaticResource PillTextStyle}"
-                            Text="Active" />
-                    </Border>
+                    </Grid>
+                    <Grid Visibility="{x:Bind Account.IsActive, Mode=OneWay}">
+                        <Rectangle Style="{StaticResource PillStyle}" Fill="{ThemeResource ActiveFill}" />
+                        <TextBlock Style="{StaticResource PillTextStyle}" Text="Active" />
+                    </Grid>
                 </StackPanel>
             </StackPanel>
 
@@ -89,7 +84,7 @@
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Text="Solo/Duo" />
                     <TextBlock
-                        Foreground="{x:Bind controls:TierPalette.TextBrush(Account.Tier, ActualTheme), Mode=OneWay}"
+                        Foreground="{x:Bind controls:TierPalette.TextBrush(Account.Tier, ActualTheme, Account.Owner.ColoredRankText), Mode=OneWay}"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
                         Text="{x:Bind Account.Rank, Mode=OneWay}"
                         TextWrapping="WrapWholeWords" />

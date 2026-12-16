@@ -64,6 +64,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _connectionText = "Waiting for League Client";
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private ElementTheme _theme;
+    [ObservableProperty] private bool _coloredRankText;
 
     [ObservableProperty] private bool _isBannerOpen;
     [ObservableProperty] private string _bannerMessage = string.Empty;
@@ -219,6 +220,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
 
         var settings = _accounts.Settings;
+        ColoredRankText = settings.ColoredRankText;
         Theme = settings.Theme switch
         {
             AppThemePreference.Dark => ElementTheme.Dark,

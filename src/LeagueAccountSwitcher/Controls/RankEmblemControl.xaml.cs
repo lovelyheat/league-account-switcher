@@ -38,7 +38,13 @@ public sealed partial class RankEmblemControl : UserControl
                 return;
             }
 
-            image = new BitmapImage(new Uri(path));
+            // Decode at the display scale instead of sampling the full 160px image into a small quad.
+            image = new BitmapImage
+            {
+                DecodePixelType = DecodePixelType.Logical,
+                DecodePixelWidth = (int)Width,
+                UriSource = new Uri(path),
+            };
             Cache[fileName] = image;
         }
 

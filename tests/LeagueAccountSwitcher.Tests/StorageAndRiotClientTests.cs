@@ -79,12 +79,14 @@ public sealed class AccountStoreTests : TempDirectoryTest
         {
             LaunchTarget = LaunchTarget.RiotClientOnly,
             ActiveAccountId = "abc",
+            ColoredRankText = true,
         });
 
         var loaded = await new AccountStore(Root).LoadSettingsAsync();
 
         Assert.Equal(LaunchTarget.RiotClientOnly, loaded.LaunchTarget);
         Assert.Equal("abc", loaded.ActiveAccountId);
+        Assert.True(loaded.ColoredRankText);
     }
 
     [Fact]
