@@ -30,8 +30,7 @@ it back in when you want that account.
 - One-click switching that works fine with 2FA, since no login screen is involved.
 - Riot ID, region, level and Solo/Duo rank pulled from the League client while
   you play. No API key needed.
-- A real Windows 11 app: Mica, dark and light themes, and a window that stays
-  out of your way.
+- A WinUI 3 window with dark and light themes.
 - Search, region filter and sorting by last used, rank, level or name, which helps
   once the list gets long.
 - A tray menu, so you can switch without opening the window at all.
@@ -96,6 +95,19 @@ There's an optional Riot API key field in Settings. You only need it if you want
 rank and level refreshed for accounts you're not logged in to. It's stored
 encrypted, like everything else.
 
+## Checking for updates
+
+Open **Settings → Check for updates** to compare the commit in your build
+with the latest stable [GitHub release](https://github.com/lovelyheat/league-account-switcher/releases).
+The updater only contacts GitHub when you press the button. It sends the
+build commit ID for comparison. Account data and Riot credentials stay out
+of these requests.
+
+If the release is ahead, select **Download ZIP** or open the release page.
+Exit the switcher from the tray, extract the ZIP into a new folder, and run
+the new executable. Your accounts and settings stay in your Windows profile.
+There are no automatic downloads, installations, or background checks.
+
 ## Building from source
 
 You'll need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
@@ -113,6 +125,15 @@ For a portable build you can hand to someone else:
 dotnet publish src/LeagueAccountSwitcher/LeagueAccountSwitcher.csproj `
   -c Release -r win-x64 -p:Platform=x64 --self-contained true `
   -o publish/LeagueAccountSwitcher-win-x64
+```
+
+For a GitHub release, publish from a clean Git checkout of the tagged commit
+so the .NET SDK embeds its SHA. Use a fresh output directory and attach the
+following archive to the release to enable the direct download button.
+
+```powershell
+Compress-Archive -Path publish/LeagueAccountSwitcher-win-x64/* `
+  -DestinationPath publish/LeagueAccountSwitcher-win-x64.zip
 ```
 
 Saved accounts and settings live in `%LOCALAPPDATA%\LeagueAccountSwitcher\`.

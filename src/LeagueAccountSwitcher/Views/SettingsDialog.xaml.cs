@@ -14,6 +14,7 @@ public sealed partial class SettingsDialog : ContentDialog
         Closed += (_, _) =>
         {
             XamlRoot.Changed -= OnRootChanged;
+            ViewModel.CheckForUpdatesCommand.Cancel();
         };
     }
 

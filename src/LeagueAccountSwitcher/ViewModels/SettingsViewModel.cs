@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using LeagueAccountSwitcher.Core.Models;
 using LeagueAccountSwitcher.Core.Services;
 using LeagueAccountSwitcher.Core.Services.RiotClient;
@@ -12,6 +13,31 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IAccountStore _store;
     private readonly IRiotClientService _riot;
     private readonly string _originalKey;
+    private readonly GitHubUpdateService _updates = new();
+    private static readonly string? Commit = GitHubUpdateService.BuildCommit(typeof(SettingsViewModel).Assembly);
+
+    public string BuildLabel => Commit is null ? "Build commit unavailable" : $"Build {Commit[..8]}";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReleasePage), nameof(HasDownload))]
+    private UpdateResult _update = new("Checks GitHub Releases only when you click.");
+
+    public bool HasReleasePage => Update.ReleasePage is not null;
+    public bool HasDownload => Update.Download is not null;
+
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync(CancellationToken ct)
+    {
+        Update = new("Checking GitHub Releases…");
+        try
+        {
+            var result = await _updates.CheckAsync(Commit, ct);
+            if (!ct.IsCancellationRequested)
+                Update = result;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+
     [ObservableProperty] private string _detectedRiotPath = "Detecting…";
     [ObservableProperty] private string _detectedLeaguePath = "Detecting…";
     [ObservableProperty] private string _riotPath;

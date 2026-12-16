@@ -21,6 +21,37 @@
                 Severity="Error" />
 
             <StackPanel Spacing="4">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="App updates" />
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            IsTextSelectionEnabled="True"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind ViewModel.BuildLabel}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Command="{x:Bind ViewModel.CheckForUpdatesCommand}" Content="Check for updates" />
+                </Grid>
+                <TextBlock
+                    AutomationProperties.LiveSetting="Polite"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.Update.Message, Mode=OneWay}"
+                    TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.HasReleasePage, Mode=OneWay}">
+                    <HyperlinkButton
+                        Content="Download ZIP"
+                        NavigateUri="{x:Bind ViewModel.Update.Download, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.HasDownload, Mode=OneWay}" />
+                    <HyperlinkButton Content="View release on GitHub" NavigateUri="{x:Bind ViewModel.Update.ReleasePage, Mode=OneWay}" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Spacing="4">
                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Riot Client" />
                 <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
