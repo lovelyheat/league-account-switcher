@@ -5,7 +5,8 @@
   <br />
   Sign in through Riot Client with 2FA as usual. The switcher saves the session without storing your password.
   <br /><br />
-  <a href="#download"><b>Download</b></a> &nbsp; ✦ &nbsp;
+  <a href="https://github.com/lovelyheat/league-account-switcher/releases/latest/download/LeagueAccountSwitcher-win-x64.zip"><b>↓ Download for Windows x64</b></a> &nbsp; ✦ &nbsp;
+  <a href="#download">Setup</a> &nbsp; ✦ &nbsp;
   <a href="#first-switch">First switch</a> &nbsp; ✦ &nbsp;
   <a href="#decay">Decay alerts</a> &nbsp; ✦ &nbsp;
   <a href="#updates">Updates</a> &nbsp; ✦ &nbsp;
@@ -25,12 +26,9 @@
 
 **Windows 11 or Windows 10 version 2004 and newer · x64 · Riot Client and League of Legends installed**
 
-[**Browse GitHub Releases ↗**](https://github.com/lovelyheat/league-account-switcher/releases)
+[**↓ Download the latest Windows ZIP**](https://github.com/lovelyheat/league-account-switcher/releases/latest/download/LeagueAccountSwitcher-win-x64.zip) &nbsp; · &nbsp; [Release notes ↗](https://github.com/lovelyheat/league-account-switcher/releases/latest)
 
-When a Windows build is available, grab **`LeagueAccountSwitcher-win-x64.zip`** under **Assets**. Extract the entire folder and run **`LeagueAccountSwitcher.exe`**. Keep the executable alongside its DLLs and assets. The portable package includes the .NET runtime.
-
-> [!NOTE]
-> **No release yet?** Use the build steps below. GitHub’s **Source code (zip)** contains the project files and requires compiling.
+Extract **`LeagueAccountSwitcher-win-x64.zip`** into a new folder and run **`LeagueAccountSwitcher.exe`**. Keep the executable alongside its DLLs and assets. The portable package includes the .NET runtime.
 
 <details>
 <summary><b>Build the dev branch from source</b> · PowerShell</summary>
