@@ -1,5 +1,4 @@
-//! Reads who a Riot Client sign-in file (`RiotGamesPrivateSettings.yaml`) belongs to, as the C#
-//! `RiotYamlSessionParser` does. Riot writes a small, regular subset of YAML, so this reads lines,
+//! Reads who a Riot Client sign-in file (`RiotGamesPrivateSettings.yaml`) belongs to. Riot writes a small, regular subset of YAML, so this reads lines,
 //! not YAML in general. It returns only whether a sign-in is present, its PUUID and its region,
 //! never a token.
 

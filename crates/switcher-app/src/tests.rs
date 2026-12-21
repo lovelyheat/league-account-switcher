@@ -135,7 +135,7 @@ fn the_switch_target_follows_the_account_through_sort_and_filter_clicks() {
     tap(&mut rt, "region/KR");
     assert_eq!(row_of(&rt), None);
     assert!(rt.find("switch/demo-3").is_none());
-    assert!(rt.find(flow::PANEL).is_some(), "the switch stays open while its card is filtered out");
+    assert!(rt.find(crate::switching::PANEL).is_some(), "the switch stays open while its card is filtered out");
 
     tap(&mut rt, "region/all");
     assert!(row_of(&rt).is_some());
@@ -613,8 +613,8 @@ mod switching {
     use std::sync::mpsc;
 
     use super::*;
-    use crate::launcher::fake::Fake;
     use crate::riot::fake::Host;
+    use crate::riot::launcher::fake::Fake;
     use switcher_core::session::Secret;
 
     const P1: &str = "aaaaaaaa-0000-0000-0000-000000000001";
@@ -948,16 +948,16 @@ mod switching {
 
     /// Running clients that answer with whatever the test last set.
     #[derive(Default)]
-    struct Clients(std::sync::Mutex<crate::live::Live>);
+    struct Clients(std::sync::Mutex<crate::riot::live::Live>);
 
     impl Clients {
-        fn set(&self, f: impl FnOnce(&mut crate::live::Live)) {
+        fn set(&self, f: impl FnOnce(&mut crate::riot::live::Live)) {
             f(&mut self.0.lock().unwrap());
         }
     }
 
-    impl crate::live::Source for Clients {
-        fn fetch(&self, _: Option<&str>, _: switcher_core::Day, now: i64) -> crate::live::Live {
+    impl crate::riot::live::Source for Clients {
+        fn fetch(&self, _: Option<&str>, _: switcher_core::Day, now: i64) -> crate::riot::live::Live {
             let mut live = self.0.lock().unwrap().clone();
             if let Some(s) = &mut live.snapshot {
                 s.fetched_at = now;
@@ -1005,8 +1005,8 @@ mod switching {
     }
 
     /// Riot Client signed in as `puuid`, naming it `name#tag` on EUW.
-    fn signed_in_as(l: &mut crate::live::Live, puuid: &str, name: &str, tag: &str) {
-        l.riot_client = Some(crate::live::Login { signed_in: true, puuid: Some(puuid.into()) });
+    fn signed_in_as(l: &mut crate::riot::live::Live, puuid: &str, name: &str, tag: &str) {
+        l.riot_client = Some(crate::riot::live::Login { signed_in: true, puuid: Some(puuid.into()) });
         l.snapshot = Some(switcher_core::sync::Snapshot {
             game_name: name.into(),
             tag_line: tag.into(),
@@ -1112,7 +1112,7 @@ mod switching {
         clients.set(|l| signed_in_as(l, P1, "Paper Crane", "ORI"));
         probe(&mut rt);
         assert!(status(&rt).starts_with("Riot Client is signed in without \"Stay signed in\""));
-        clients.set(|l| *l = crate::live::Live::default());
+        clients.set(|l| *l = crate::riot::live::Live::default());
         host.w().file = Some(sign_in(P1));
         probe(&mut rt);
         assert!(status(&rt).starts_with("Found a saved sign-in."));
@@ -1167,7 +1167,7 @@ mod switching {
         assert_eq!(host.w().file, None, "the sign-in file is cleared, not signed out");
         assert!(host.w().killed.contains("RiotClientServices"));
 
-        clients.set(|l| *l = crate::live::Live::default());
+        clients.set(|l| *l = crate::riot::live::Live::default());
         probe(&mut rt);
         assert!(status(&rt).starts_with("Riot Client is open on its sign-in screen."));
         clients.set(|l| signed_in_as(l, P2, "Northwind", "KR1"));
@@ -1257,7 +1257,7 @@ mod switching {
 
         // Riot Client starts signed out and rewrites the file without a session.
         host.w().file = Some(b"riot-login:\n    persist: {}\n".to_vec());
-        clients.set(|l| l.riot_client = Some(crate::live::Login { signed_in: false, puuid: None }));
+        clients.set(|l| l.riot_client = Some(crate::riot::live::Login { signed_in: false, puuid: None }));
         let start = SystemTime::now();
         for i in 1..=2 {
             rt.set_wall_time(start + Duration::from_secs(3 * i));

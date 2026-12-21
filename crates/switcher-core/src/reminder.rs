@@ -1,4 +1,4 @@
-//! The grouped Solo/Duo decay reminder. Ported from `AppSettings.DecayReminder`.
+//! The grouped Solo/Duo decay reminder.
 
 use crate::account::Account;
 use crate::date::Day;

@@ -1,16 +1,6 @@
-bin/
-obj/
-.vs/
-*.user
-*.suo
-*.cache
-TestResults/
-publish/
-*.log
-packages/
-
-# Rust
 /target/
+/publish/
+*.log
 
 # Local assistant and agent config
 AGENTS.md

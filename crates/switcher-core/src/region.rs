@@ -1,4 +1,4 @@
-//! League server regions. Ported from `LeagueRegion.cs` and `Helpers/Regions.cs`.
+//! League server regions.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RegionInfo {

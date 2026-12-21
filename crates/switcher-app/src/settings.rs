@@ -1,4 +1,4 @@
-//! The settings page, after the Windows app's `SettingsDialog`, laid out as a sidebar of
+//! The settings page, laid out as a sidebar of
 //! categories beside one content pane. Narrow windows trade the sidebar for a strip of tabs above
 //! the pane. Each control saves its preference the moment it changes; the path fields and the API
 //! key save on Save or Return. The close button and Escape return to the account list as it was.
@@ -8,12 +8,12 @@ use rune::{
 };
 
 use crate::alerts::NotifyStatus;
-use crate::apikey::KeyStatus;
-use crate::controls::{self, Tone, button, segment, segmented, switch};
-use crate::paths::Client;
-use crate::prefs::{LaunchTarget, Pref};
-use crate::theme::Theme;
-use crate::typeface::{BODY, CAPTION, GROUP, LABEL, NAV, PILL, SECTION, SMALL, TITLE};
+use crate::data::apikey::KeyStatus;
+use crate::data::prefs::{LaunchTarget, Pref};
+use crate::riot::paths::Client;
+use crate::ui::controls::{self, Tone, button, segment, segmented, switch};
+use crate::ui::theme::Theme;
+use crate::ui::typeface::{BODY, CAPTION, GROUP, LABEL, NAV, PILL, SECTION, SMALL, TITLE};
 use crate::updates;
 use crate::{Notice, State};
 
@@ -513,7 +513,7 @@ fn league(s: &State, t: &Theme) -> El {
         ),
         note(
             "league-demo-note",
-            "A switch closes Riot and League, restores the saved sign-in and starts this Riot Client. It asks before closing a running match. The tray icon isn't ported yet, so closing the window quits.",
+            "A switch closes Riot and League, restores the saved sign-in and starts this Riot Client. It asks before closing a running match. There's no tray icon yet, so closing the window quits.",
             t,
         ),
     ])

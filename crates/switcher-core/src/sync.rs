@@ -1,5 +1,4 @@
-//! What a sync learns about an account, and how it lands on a saved profile. Ported from
-//! `AccountCoordinator.ApplyStats` and `LcuResponseParser.CreateRankedSolo`.
+//! What a sync learns about an account, and how it lands on a saved profile.
 
 use crate::account::Account;
 use crate::date::Day;

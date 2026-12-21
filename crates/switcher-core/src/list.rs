@@ -1,4 +1,4 @@
-//! Search, region filter and sort for the account list. Ported from `MainViewModel.ApplyView`.
+//! Search, region filter and sort for the account list.
 
 use std::cmp::Ordering;
 

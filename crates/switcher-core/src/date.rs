@@ -1,4 +1,4 @@
-//! Calendar days without a time zone, matching how the C# app stores `DateOnly` decay estimates.
+//! Calendar days without a time zone, matching the `DateOnly` decay estimates the earlier Windows app saved.
 
 use std::fmt;
 
@@ -63,7 +63,7 @@ impl Day {
     }
 }
 
-/// Long form, as .NET's invariant `{date:D}`: "Saturday, 26 December 2026".
+/// Long form: "Saturday, 26 December 2026".
 impl fmt::Display for Day {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (y, m, d) = self.ymd();

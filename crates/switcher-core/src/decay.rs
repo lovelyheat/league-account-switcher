@@ -1,4 +1,4 @@
-//! The Solo/Duo decay badge on each account card. Ported from `DecayBadge.cs`.
+//! The Solo/Duo decay badge on each account card.
 
 use crate::date::Day;
 use crate::rank::RankedSolo;

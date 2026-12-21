@@ -14,7 +14,7 @@ use rank::{Division, RankedSolo, Tier};
 
 fn main() {}
 
-// .NET DateOnly.MinValue (0001-01-01) and MaxValue (9999-12-31), in days since 1970-01-01.
+// 0001-01-01 and 9999-12-31, the range of saved decay estimates, in days since 1970-01-01.
 const MIN_DAY: i32 = -719_162;
 const MAX_DAY: i32 = 2_932_896;
 

@@ -16,9 +16,11 @@ use switcher_core::switch::{Begin, Mode, Outcome};
 use switcher_core::sync::{self, QueueEntry, Snapshot};
 use switcher_core::{Account, AccountId, Day};
 
-use crate::flow::{ListNotice, unix};
-use crate::live::{Live, Source};
-use crate::{State, apikey, clock, icons, riot, riotapi};
+use crate::data::apikey;
+use crate::riot::live::{Live, Source};
+use crate::riot::{self, api, icons};
+use crate::switching::{ListNotice, unix};
+use crate::{State, clock};
 
 pub const EVERY: Duration = Duration::from_secs(8);
 const WATCH_EVERY: Duration = Duration::from_secs(2);
@@ -205,11 +207,11 @@ pub fn refresh(i: RefreshInputs) -> Refreshed {
     if let Some(key) = &key {
         out.had_key = true;
         for a in &i.accounts {
-            match riotapi::refresh(&*i.transport, key, a, i.today, i.now) {
+            match api::refresh(&*i.transport, key, a, i.today, i.now) {
                 Ok(Some(s)) => out.by_api.push((a.id.clone(), s)),
                 Ok(None) => {}
                 Err(e) => {
-                    let stop = e == riotapi::BAD_KEY;
+                    let stop = e == api::BAD_KEY;
                     out.error.get_or_insert(e);
                     if stop {
                         break;
@@ -484,7 +486,7 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::live::Login;
+    use crate::riot::live::Login;
 
     const P: &str = "5f306839-d26c-5fbd-b1c9-a8a85e9b8101";
     const OTHER: &str = "adea700a-7944-51f9-8aa9-f22729043200";

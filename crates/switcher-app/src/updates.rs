@@ -1,4 +1,4 @@
-//! The manual GitHub release check, ported from `GitHubUpdateService`. Nothing here runs unless the
+//! The manual GitHub release check. Nothing here runs unless the
 //! person presses Check for updates. Links are built from the repository and the escaped tag, never
 //! taken from the response.
 

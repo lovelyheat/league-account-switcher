@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use switcher_core::reminder::REMINDER_TITLE;
 
-use crate::prefs::APP_ID;
+use crate::data::prefs::APP_ID;
 
 pub const APP_NAME: &str = "League Account Switcher (Rune prototype)";
 const GROUP: &str = "decay-alerts";

@@ -1,4 +1,4 @@
-//! Ranked Solo/Duo standing. Ported from `RankedSoloInfo.cs`.
+//! Ranked Solo/Duo standing.
 
 use crate::date::Day;
 
@@ -200,7 +200,7 @@ impl RankedSolo {
         }
     }
 
-    /// "86W 72L (54%)", or empty before any game. The percentage rounds half to even, as .NET does.
+    /// "86W 72L (54%)", or empty before any game. The percentage rounds half to even.
     pub fn formatted_record(&self) -> String {
         let total = self.total_games();
         if total == 0 {

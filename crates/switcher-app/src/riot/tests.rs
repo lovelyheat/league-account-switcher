@@ -1,4 +1,4 @@
-//! The C# `RiotClientServiceTests`, one test per case, against a fake host on a virtual clock.
+//! Switching, one test per case, against a fake host on a virtual clock.
 
 use std::sync::{Arc, Mutex};
 
@@ -6,7 +6,7 @@ use proptest::prelude::*;
 
 use super::fake::{Host, World};
 use super::*;
-use crate::launcher::fake::Fake;
+use crate::riot::launcher::fake::Fake;
 
 const OUTGOING: &str = "aaaaaaaa-0000-0000-0000-000000000001";
 const TARGET: &str = "bbbbbbbb-0000-0000-0000-000000000002";
@@ -159,7 +159,7 @@ fn missing_snapshot_fails_before_anything_is_touched() {
 
 #[test]
 fn corrupt_snapshot_fails_before_closing_clients() {
-    let dir = crate::sessions::tests::scratch("riot-corrupt");
+    let dir = crate::data::sessions::tests::scratch("riot-corrupt");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("target.bin"), b"garbage").unwrap();
     let t = T { store: Arc::new(SessionStore::at(&dir)), ..T::new() };

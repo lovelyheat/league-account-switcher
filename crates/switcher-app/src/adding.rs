@@ -13,12 +13,12 @@ use switcher_core::switch::Ask;
 use switcher_core::sync::{self, Snapshot};
 use switcher_core::{Account, AccountId, profile};
 
-use crate::controls::{self, Tone, button};
-use crate::flow::{ListNotice, unix};
-use crate::live::Live;
-use crate::theme::Theme;
-use crate::typeface::{BODY, CAPTION, LABEL, NAME, SMALL};
-use crate::{State, riot, store};
+use crate::riot::live::Live;
+use crate::switching::{ListNotice, unix};
+use crate::ui::controls::{self, Tone, button};
+use crate::ui::theme::Theme;
+use crate::ui::typeface::{BODY, CAPTION, LABEL, NAME, SMALL};
+use crate::{State, data::store, riot};
 
 /// What the last probe saw: the running clients and who Riot's sign-in file belongs to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -541,7 +541,7 @@ pub fn add_panel(s: &State, t: &Theme, narrow: bool) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::live::Login;
+    use crate::riot::live::Login;
     use switcher_core::AccountId;
 
     const A: &str = "aaaaaaaa-0000-0000-0000-000000000001";
