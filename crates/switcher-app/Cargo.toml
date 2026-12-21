@@ -1,0 +1,24 @@
+[package]
+name = "switcher-app"
+description = "Rune prototype of the League Account Switcher window: saved profiles and one-click Riot Client switching."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "league-switcher"
+path = "src/main.rs"
+
+[dependencies]
+switcher-core.workspace = true
+switcher-win.workspace = true
+rune.workspace = true
+rune-notify.workspace = true
+rune-update.workspace = true
+rune-http.workspace = true
+jiff = "1.1.1"
+# TLS to Riot Client and League Client on 127.0.0.1, trusting only Riot's own root.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[dev-dependencies]
+proptest = { version = "1.12", default-features = false, features = ["std"] }

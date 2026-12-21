@@ -8,3 +8,22 @@ TestResults/
 publish/
 *.log
 packages/
+
+# Rust
+/target/
+
+# Local assistant and agent config
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+.agents/
+.claude/
+.codex/
+.cursor/
+.cursorrules
+.gemini/
+.windsurf/
+.windsurfrules
+.aider*
+.github/copilot-instructions.md
