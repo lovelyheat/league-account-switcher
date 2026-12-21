@@ -199,7 +199,7 @@ pub fn refresh(i: RefreshInputs) -> Refreshed {
         live: i.live.as_ref().and_then(|s| s.fetch(i.league_override.as_deref(), i.today, i.now).snapshot),
         ..Refreshed::default()
     };
-    let key = match i.credentials.read(apikey::SERVICE) {
+    let key = match apikey::read(&i.credentials) {
         Ok(Some(saved)) => String::from_utf8(saved.secret().to_vec()).ok().map(|k| k.trim().to_owned()),
         _ => None,
     }

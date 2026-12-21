@@ -19,7 +19,7 @@ mod syncing;
 mod ui;
 mod updates;
 
-use data::{apikey, prefs, sessions, store};
+use data::{apikey, migrate, prefs, sessions, store};
 use riot::{launcher, live, paths};
 use ui::{controls, flags, glyphs, theme, typeface};
 
@@ -104,8 +104,12 @@ impl Services {
         if rune::is_headless() {
             return Services::offline();
         }
-        let file = rune::prefs::Prefs::open(prefs::APP_ID);
-        let dir = file.path().and_then(std::path::Path::parent).map(std::path::Path::to_owned);
+        let folder = |id| rune::prefs::Prefs::open(id).path()?.parent().map(std::path::Path::to_owned);
+        let dir = folder(prefs::OLD_APP_ID).zip(folder(prefs::APP_ID)).map(|(old, new)| migrate::data_dir(&old, &new));
+        let file = match &dir {
+            Some(dir) => rune::prefs::Prefs::at(dir.join(prefs::FILE)),
+            None => rune::prefs::Prefs::memory(),
+        };
         let (profiles, loaded) = match &dir {
             Some(dir) => ProfileStore::at(dir.join(store::FILE)),
             None => (ProfileStore::memory(), Ok(Vec::new())),

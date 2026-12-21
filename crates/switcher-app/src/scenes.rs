@@ -96,7 +96,7 @@ pub(crate) const SCENES: &[Scene] = &[
     }),
     ("load-error", |s| {
         s.load_error = Some(
-            r"C:\Users\you\AppData\Roaming\LeagueAccountSwitcher.RunePrototype\accounts.json isn't a saved-accounts file this version can read. Saving is off so the file isn't overwritten."
+            r"C:\Users\you\AppData\Roaming\LeagueAccountSwitcher\accounts.json isn't a saved-accounts file this version can read. Saving is off so the file isn't overwritten."
                 .into(),
         );
     }),

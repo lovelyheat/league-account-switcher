@@ -48,7 +48,9 @@ An account already saved, matched by PUUID or, for a profile without one, by Rio
 
 The trash button asks first, in place on the card, with focus on **Cancel**, and deletes the profile's saved sign-in with it. Escape keeps the profile.
 
-Profiles live in `%APPDATA%\LeagueAccountSwitcher.RunePrototype\accounts.json`, beside `prefs.json`. Each change is written to a new sibling file, flushed and renamed over the old one; if that fails the list stays as it was. If `accounts.json` exists but can't be read, a banner says so and saving stays off so the file is never overwritten.
+Profiles live in `%APPDATA%\LeagueAccountSwitcher\accounts.json`, beside `prefs.json`. Each change is written to a new sibling file, flushed and renamed over the old one; if that fails the list stays as it was. If `accounts.json` exists but can't be read, a banner says so and saving stays off so the file is never overwritten.
+
+Earlier builds kept their data in `%APPDATA%\LeagueAccountSwitcher.RunePrototype`. On launch `data/migrate.rs` renames that folder, so everything in it moves together. If it can't be moved, because another copy of the app has a file open for example, that run keeps using it and the next launch tries again. A current folder that already holds accounts is never replaced. An API key saved under the earlier name moves the first time it is read.
 
 **Import from the Windows app** appears on the empty list when `%LOCALAPPDATA%\LeagueAccountSwitcher\accounts.json` exists. It copies those profiles and their saved sign-ins, and only reads the Windows app's files.
 
@@ -100,7 +102,7 @@ The round close button at the top right, or Escape from anywhere on the page, re
 | Decay alerts | Off by default. See below. |
 | Riot API key | Optional. See below. |
 
-Each setting saves on its own as soon as it changes, to `%APPDATA%\LeagueAccountSwitcher.RunePrototype\prefs.json` through `rune::prefs`. The write is atomic. If it fails, the app shows the error and keeps the last saved value. If one value in the file can't be read, only that setting falls back to its default.
+Each setting saves on its own as soon as it changes, to `%APPDATA%\LeagueAccountSwitcher\prefs.json` through `rune::prefs`. The write is atomic. If it fails, the app shows the error and keeps the last saved value. If one value in the file can't be read, only that setting falls back to its default.
 
 ### Decay alerts
 
@@ -110,7 +112,7 @@ While alerts are on and the list holds saved accounts, the app checks once an ho
 
 ### Riot API key
 
-The key is kept in Windows Credential Manager, under `LeagueAccountSwitcher.RunePrototype/riot-api-key`. It is never written to the settings file. The field is a secret input: the saved key is not read back into it, and it does not appear in the accessibility tree.
+The key is kept in Windows Credential Manager, under `LeagueAccountSwitcher/riot-api-key`. It is never written to the settings file. The field is a secret input: the saved key is not read back into it, and it does not appear in the accessibility tree.
 
 ### Updates
 

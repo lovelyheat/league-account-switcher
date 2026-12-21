@@ -5,8 +5,11 @@
 use rune::ColorScheme;
 use rune::prefs::{FromPrefsValue, Prefs, ToPrefsValue};
 
-/// The prototype keeps its own settings, apart from the Windows app's `settings.json`.
-pub const APP_ID: &str = "LeagueAccountSwitcher.RunePrototype";
+/// Names the data folder under `%APPDATA%`. The earlier Windows app's is under `%LOCALAPPDATA%`.
+pub const APP_ID: &str = "LeagueAccountSwitcher";
+pub const FILE: &str = "prefs.json";
+/// What the data folder was called before. See `migrate`.
+pub const OLD_APP_ID: &str = "LeagueAccountSwitcher.RunePrototype";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LaunchTarget {
