@@ -1,145 +1,132 @@
-<div align="center">
-  <img src="docs/images/hero.png" width="100%" alt="League Account Switcher — Your accounts, one click apart. Windows x64." />
-  <br /><br />
-  <strong>Switch League accounts in one click. See who needs a game before LP decays.</strong>
-  <br />
-  Sign in through Riot Client with 2FA as usual. The switcher saves the sign-in without ever seeing your password.
-  <br /><br />
-  <a href="#build">Build</a> &nbsp; ✦ &nbsp;
-  <a href="#first-switch">First switch</a> &nbsp; ✦ &nbsp;
-  <a href="#decay">Decay alerts</a> &nbsp; ✦ &nbsp;
-  <a href="#updates">Updates</a> &nbsp; ✦ &nbsp;
-  <a href="#faq">FAQ</a>
-  <br /><br />
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/images/screenshot-light.png" />
-    <img src="docs/images/screenshot-dark.png" width="824" alt="Six fictional accounts with their region flags, levels, Solo/Duo ranks and decay countdowns." />
-  </picture>
-  <br />
-  <sub>Fictional accounts · <a href="docs/images/screenshot-light.png">Light theme</a> &nbsp;/&nbsp; <a href="docs/images/screenshot-dark.png">Dark theme</a></sub>
-</div>
+<img src="docs/images/hero.png" width="100%" alt="League Account Switcher for Windows x64">
 
-<a id="build"></a>
+League Account Switcher lets you move between your League of Legends accounts on one Windows PC without typing your password each time. You sign in through Riot Client. The switcher keeps an encrypted copy of each sign-in and shows your accounts, regions and Solo/Duo ranks in one list.
 
-## 01 &nbsp; Build
+**Version 2.0.0 has no release yet.** [Build it from source](#build-and-run-on-windows) to try it. The latest GitHub release, v1.12.17, is the earlier C# app. The new executable is unsigned. This version still needs an end-to-end test with a real Riot sign-in.
 
-**Windows 10 or 11 · x64 · Riot Client and League of Legends installed**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png">
+  <img src="docs/images/screenshot-light.png" width="860" alt="The account list with fictional players, region filters, ranks and Solo/Duo decay estimates">
+</picture>
 
-Install [Rust](https://rustup.rs) 1.99 or newer with the MSVC toolchain, the Visual Studio C++ build tools and [Git for Windows](https://git-scm.com/download/win). Then, in PowerShell:
+## How switching works
+
+When you check "Stay signed in", Riot Client keeps your sign-in in `RiotGamesPrivateSettings.yaml`. The switcher checks which account the file belongs to before it saves a copy. That copy includes the session data Riot Client uses to sign you in.
+
+Here is what happens when you choose Switch.
+
+1. It decrypts the saved copy, checks the account identifier against the profile when both are available and locates Riot Client.
+2. It asks before closing a running match, replacing an unsaved sign-in or restarting a client that already has the selected account signed in. Closing a match counts as leaving it. To keep an unsaved sign-in, cancel and add that account first.
+3. It saves the current sign-in to the matching profile and asks Riot and League to close. It can force them to quit if they stay open. It reads the file again in case Riot changed it during shutdown.
+4. It restores the selected account's file unless Riot already has a current copy for that account. It starts Riot Client and launches League by default. You can choose Riot Client alone under Settings, Riot Client & League.
+5. It checks whether Riot Client accepts the sign-in. If it detects a rejection, it marks the sign-in as invalid and asks you to sign in again. Wait for Riot Client's home screen, then confirm the account in the switcher to save the replacement.
+
+## Privacy and security
+
+**Treat a saved sign-in as if you were still signed in.** Anyone using your Windows account can open the switcher and use it. Windows DPAPI does not protect you against malware running as you. Riot Client manages its own file outside the switcher's encrypted storage.
+
+You enter your Riot password and verification codes in Riot Client. The switcher never reads, stores or sends them. It copies the whole sign-in file, but it never uploads that file or its session cookies.
+
+### What stays on disk
+
+The switcher's data folder is `%APPDATA%\LeagueAccountSwitcher`. The relative paths below start there.
+
+| Data | Location | Protection |
+| --- | --- | --- |
+| One copy of Riot's sign-in file per account | `sessions\<id>.bin` | Each copy is encrypted with Windows DPAPI for your Windows user. |
+| Riot IDs, player identifiers, nicknames, regions, levels, ranks, decay estimates and activity times | `accounts.json` | The switcher writes plain text. |
+| Preferences, client paths and last reminder time | `prefs.json` | The switcher writes plain text. |
+| Profile icons | `cache\icons\` | The switcher saves unencrypted PNG files. |
+| Optional Riot Developer API key | Windows Credential Manager under `LeagueAccountSwitcher/riot-api-key` | Windows protects the key for your user. The switcher keeps it out of both JSON files. |
+| Start with Windows, if you turn it on | The `LeagueAccountSwitcher` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` | It holds only the path of the executable and `--tray`. |
+| Riot Client's active sign-in | `%LOCALAPPDATA%\Riot Games\Riot Client\Data\RiotGamesPrivateSettings.yaml` | Riot controls this file. The switcher restores it in Riot's own format. |
+
+### What the switcher sends
+
+| Destination | When | Request data |
+| --- | --- | --- |
+| Riot Client and League Client at `127.0.0.1` on this PC | During live sync, account detection, refresh and checks after a switch | Each client receives its own lockfile password over HTTPS. The switcher requests the current session, player details, region and rank. It checks the certificate against Riot's bundled root. |
+| Riot's regional and platform servers at `*.api.riotgames.com` | When you choose Refresh all accounts with a saved key, for profiles the local clients did not supply | The switcher sends the API key in the `X-Riot-Token` header. It looks up each game name and tag, then uses the player identifier Riot returns to request level, icon and rank. |
+| Riot Data Dragon at `ddragon.leagueoflegends.com` | When the switcher needs an icon it has not cached | It requests the version list, then an image by version and icon number. |
+| GitHub at `api.github.com` | When you choose Check for updates | It requests the latest release for this repository. If the build has a Git commit, it can also send the release tag and commit identifiers, including your build's commit, for comparison. |
+| GitHub at `github.com` | When you open a release or download link | Your browser requests the release page or ZIP for the selected tag. |
+
+The switcher identifies itself as `LeagueAccountSwitcher/1.0` in its internet requests. It sends no account details to GitHub and sends the API key only to Riot's API. Riot Client and League make their own network requests.
+
+### Delete saved data
+
+To remove one profile and its saved sign-in, select the trash icon and confirm Remove. This leaves your Riot account and the current Riot Client session alone.
+
+To clear all profiles, settings and cached icons, open Settings, select Riot API and choose Remove if you saved a key. Turn off Start with Windows if you use it. Choose Exit from the tray icon and delete `%APPDATA%\LeagueAccountSwitcher`. If you used a prototype, also delete `%APPDATA%\LeagueAccountSwitcher.RunePrototype`. Import leaves the earlier app's files in `%LOCALAPPDATA%\LeagueAccountSwitcher`. Delete that folder only if you also want to erase the earlier app's data.
+
+Sign out in Riot Client if you want to end its current session. If you enabled or tested alerts, Windows also retains a notification registration for the app. Clear any reminders that show account names in Notification Center.
+
+## Build and run on Windows
+
+Use 64-bit Windows 10 or 11 with Riot Client and League of Legends installed. Install Git, the current stable [Rust toolchain](https://rustup.rs/) for Windows x64 MSVC and the Visual Studio Build Tools with Desktop development with C++ and the Windows SDK.
+
+Run these commands in PowerShell.
 
 ```powershell
 git clone https://github.com/lovelyheat/league-account-switcher.git
-Set-Location league-account-switcher
-cargo build --release -p switcher-app
-.\target\release\league-switcher.exe
+cd league-account-switcher
+cargo build --locked --release -p switcher-app --target x86_64-pc-windows-msvc --target-dir target
+.\target\x86_64-pc-windows-msvc\release\league-switcher.exe
 ```
 
-Building from a Git checkout lets the updater compare your build's commit with releases. Already using the earlier Windows app? Choose **Import from the Windows app** on the empty list to bring over your accounts and their saved sign-ins.
+### Import accounts from the earlier app
 
-<a id="first-switch"></a>
+Import before adding your first account. The empty list offers "Import from the Windows app" if it finds `%LOCALAPPDATA%\LeagueAccountSwitcher\accounts.json`. It copies profiles and available saved sign-ins. Use the same Windows user that saved them. If a row says Sign in, follow the prompts in Riot Client and confirm the account in the switcher.
 
-## 02 &nbsp; Your first switch
+### Add and switch accounts
 
-> [!IMPORTANT]
-> Check **Stay signed in** every time you sign in through Riot Client. Without it, Riot doesn't keep a sign-in the switcher can save.
+1. Choose Add account. Sign in through Riot Client with "Stay signed in" checked. Complete any verification Riot requests.
+2. Check the detected account, enter a nickname if you want one and choose Save account.
+3. Open Add account again and choose Sign in to another account. The switcher saves the current sign-in and clears Riot's active file before it opens the sign-in screen. **Avoid signing out in Riot Client between accounts.** Signing out can invalidate the saved copy.
+4. Sign in to the second account with "Stay signed in" checked and save it. Choose Switch beside the first account to return to it.
 
-| Step | In the switcher | What to do |
-| :--- | :--- | :--- |
-| **01** | **Add account** | Sign in to Riot Client. The switcher finds the account on its own and shows its Riot ID, region and level. Add a nickname if you like, then select **Save account**. |
-| **02** | **Add account → Sign in to another account** | The switcher keeps the current account's sign-in if it's saved here, then opens a clean Riot Client sign-in screen. Sign in to the next account, complete any 2FA prompt, then select **Save account**. |
-| **03** | **Switch** | Pick a saved account. The switcher closes the clients, restores that sign-in and starts League or Riot Client, as set in Settings. |
+## Using the account list
 
-**Switch here instead of signing out in Riot Client.** Signing out ends the saved sign-in. The switcher asks before closing a running match or replacing a sign-in it hasn't saved.
+- Search by Riot ID, nickname or region. Filter by region or sort by last use, rank, level or name.
+- Live sync runs by default and needs no API key. Open League Client to sync Solo/Duo rank. For profiles that have never synced here, Refresh accounts can use the earlier app's last known details. Save a key under Settings, Riot API to enable Refresh all accounts for signed-out profiles.
+- Diamond and higher accounts show Solo/Duo decay estimates based on the last known rank data. Check League Client for the deadline if a badge says Recheck. Optional decay alerts group accounts due today or in the next two days into one silent Windows reminder at most every 24 hours.
+- Under Appearance, choose Light, Dark or System and set whether rank text uses tier colors.
 
-## 03 &nbsp; Pick your next account
+### Tray and startup
 
-<img src="docs/images/ranks.png" width="100%" alt="Solo/Duo rank emblems from Iron through Challenger" />
+Right-click the tray icon to switch to one of your last 20 accounts, open the window or exit. The current account has a check mark.
 
-| When you want to… | Try this |
-| :--- | :--- |
-| Find your duo account | Search by nickname, Riot ID or region, or pick a region chip. |
-| Compare your climb | Sort by last used, rank, level or name. Hover a rank for wins, losses and win rate. |
-| Keep details current | Leave **Sync the signed-in account** on. While Riot Client or League runs, the signed-in account's level, icon and rank update by themselves. |
-| Refresh signed-out accounts | Save a Riot Developer API key in **Settings → Riot API**, then select the refresh button at the top of the list. |
-| Make ranks stand out | Choose System, Light or Dark in Settings and turn on **Color rank text by tier**. |
+Two settings under Riot Client & League are off by default. "Keep running in the tray when closed" hides the window instead of quitting, so live sync and reminders continue. "Start with Windows" opens the switcher in the tray when you sign in to Windows. If you turned it off in Task Manager, turn it back on there.
 
-If Riot stops accepting a saved sign-in, the card says so and offers **Sign in again**.
+## Updates
 
-<a id="decay"></a>
+Open Settings, About & updates and choose Check for updates. The switcher compares commits. It never downloads or installs an update on its own. Until version 2 has a release, update your checkout and repeat the build command above.
 
-## 04 &nbsp; Keep an eye on decay
+## Troubleshooting
 
-<img src="docs/images/decay-reminder.png" width="100%" alt="Example reminder. Ember may lose LP tomorrow and one other account is at risk." />
+| Problem | What to try |
+| --- | --- |
+| Add account keeps waiting. | Open Riot Client and wait for its home screen. If you skipped "Stay signed in", choose Sign in to another account and check it this time. |
+| The switcher cannot find a client. | Under Settings, Riot Client & League, set the path to `RiotClientServices.exe` or the League folder containing `LeagueClient.exe`. Clear stale paths to retry automatic detection. |
+| Riot's sign-in file is locked. | Finish your match, close League and Riot Client and retry. |
+| Refresh stops before it reaches every account. | If Riot rejected the key, replace it in Settings. If Riot limited requests, wait before retrying. |
 
-**Placed Diamond, Master, Grandmaster and Challenger accounts** get a countdown under their rank. Hover over it for the estimated date. It counts down from the last value League Client reported.
+## Development
 
-| Badge | What it means |
-| :--- | :--- |
-| **Decay 12d** | Three or more days remain. The number counts down each day. |
-| **Decay 2d** | Two days left. The account now counts toward a reminder. |
-| **Decay 1d** / **Decay today** | One day or less remains. Check the timer in League before queuing. |
-| **Decay —** / **Recheck** | The count is missing or the estimate has passed. Open League on that account to sync it. |
+The [architecture guide](docs/architecture.md) describes the switch flow, data formats and tests.
 
-**Settings → Decay alerts** is off by default. Turn it on for one silent, grouped Windows notification at most every 24 hours while the switcher is open. League Client is the best place to confirm the exact deadline.
+| Crate | Responsibility |
+| --- | --- |
+| [switcher-core](crates/switcher-core) | It matches profiles, parses sign-in data and calculates decay dates and reminders. |
+| [switcher-app](crates/switcher-app) | It draws the Rune window, saves data, controls the clients and makes network requests. |
+| [switcher-win](crates/switcher-win) | It calls Windows DPAPI and identifies the current Windows session. |
 
-<a id="updates"></a>
-
-## 05 &nbsp; Update on your terms
-
-Choose **Settings → About & updates → Check for updates**. That is the only time the switcher contacts GitHub. It compares your build's commit with the commit behind the latest release and links to the release if yours is older. There are no automatic checks, downloads or installs, and nothing about your accounts is sent.
-
-<a id="faq"></a>
-
-## 06 &nbsp; Questions & troubleshooting
-
-<details>
-<summary><b>Where do my sign-ins live?</b></summary>
-
-Riot Client keeps its sign-in in `%LOCALAPPDATA%\Riot Games\Riot Client\Data\RiotGamesPrivateSettings.yaml`. The switcher saves a copy per account, encrypted with Windows DPAPI for your Windows user, in `%APPDATA%\LeagueAccountSwitcher\sessions\`. Your accounts and settings sit beside it. The optional API key is kept in Windows Credential Manager. Sign-ins never leave your PC, and no password is ever stored. The API key is sent only to Riot's own API, when you refresh all accounts.
-
-</details>
-
-<details>
-<summary><b>Why is Riot asking me to sign in again?</b></summary>
-
-A sign-in can expire or be ended elsewhere. The switcher notices when Riot turns a saved sign-in down and shows **Sign in again** on that card. Sign in through Riot Client with **Stay signed in** checked, and the new sign-in is saved for next time.
-
-</details>
-
-<details>
-<summary><b>Why is my rank missing?</b></summary>
-
-Rank comes from League Client. Open League on that account and wait for it to load. If the switcher can't find League, set its path in **Settings → Riot Client & League**.
-
-</details>
-
-<details>
-<summary><b>Does it interact with Vanguard?</b></summary>
-
-No. The switcher works with saved Riot sign-ins and the clients' local APIs. It doesn't touch Vanguard or read or write game memory.
-
-</details>
-
-<details>
-<summary><b>How do I run the tests?</b></summary>
+Run the workspace tests at the repository root. The live client test stays disabled by default.
 
 ```powershell
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --locked
 ```
 
-The decay rules are also proved with Kani on Linux or WSL: `bash crates/switcher-core/proofs/run.sh`. See [docs/architecture.md](docs/architecture.md) for how the project fits together.
-
-</details>
-
----
-
-<div align="center">
-  <a href="https://github.com/lovelyheat/league-account-switcher/issues">Report an issue</a> &nbsp; ✦ &nbsp;
-  <a href="https://github.com/lovelyheat/league-account-switcher/releases">Releases</a> &nbsp; ✦ &nbsp;
-  <a href="#build">Back to build ↑</a>
-</div>
-
-<br />
+On a clean checkout, `pwsh scripts/package.ps1` builds `publish\LeagueAccountSwitcher-win-x64.zip` with the executable and asset notices. The script does not publish it.
 
 <sub>League Account Switcher isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, League of Legends and the ranked emblems are trademarks or registered trademarks of Riot Games, Inc.</sub>

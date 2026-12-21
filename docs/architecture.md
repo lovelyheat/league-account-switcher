@@ -18,6 +18,7 @@ crates/
       switching.rs            switching, removing and importing
       syncing.rs              live sync, Refresh all and the sign-in watch
       settings.rs             the settings page
+      tray.rs                 the tray icon, closing to it, and Start with Windows
       alerts.rs, updates.rs   decay notifications and the update check
       scenes.rs               fictional states for headless snapshots and tests
       ui/                     theme, type, icons, flags and shared controls
@@ -32,7 +33,7 @@ docs/                         this file and the README images
 | `switcher-win` | Windows DPAPI and the current session id: the only `unsafe` code. |
 | `switcher-app` | A [Rune](https://github.com/anomalyco/rune) window with the account list, the switch flow and settings. It builds the `league-switcher` binary. |
 
-The list holds the person's own saved profiles. A fresh install starts empty, with an **Add account** button. The ten fictional demo accounts appear only in headless scenes and tests, under a **DEMO DATA** tag, and are never saved. The app does not run a tray icon yet.
+The list holds the person's own saved profiles. A fresh install starts empty, with an **Add account** button. The ten fictional demo accounts appear only in headless scenes and tests, under a **DEMO DATA** tag, and are never saved.
 
 Each card carries only what picking an account needs: the profile icon, the nickname or Riot ID, one dim line with the Riot ID under a nickname, the region and the level, then the Solo/Duo rank and emblem, any decay badge, and **Switch** or **Sign in**. The win/loss record and the last sync time are in tooltips; screen readers hear the queue and the record with the rank. **Sign in again** appears only when Riot Client turned a saved sign-in down, and an account with no synced details says **Never synced** where its rank would be. Only the Riot ID under a nickname truncates, so the region always shows. Regions carry a [Twemoji](https://github.com/jdecked/twemoji) flag (CC-BY 4.0, see `crates/switcher-app/assets/flags/NOTICE.md`) on cards and region chips. A region isn't a country, so each takes its main market's flag: EUW and EUNE share the EU flag, NA uses the US, OCE Australia, LAN Mexico, LAS Argentina and ME the UAE. Below 460 points wide the trash button moves up beside the name, so the rank and **Switch** still share a row. The header's caption shows only on an empty list, and the footer appears only once there is a last switch to name or a filter hides accounts.
 
@@ -56,7 +57,7 @@ Earlier builds kept their data in `%APPDATA%\LeagueAccountSwitcher.RunePrototype
 
 ## Saved sign-ins
 
-Riot Client keeps a "Stay signed in" sign-in in `%LOCALAPPDATA%\Riot Games\Riot Client\Data\RiotGamesPrivateSettings.yaml`. The app saves a copy per profile in `sessions\<id>.bin`, encrypted with Windows DPAPI for the current user, with the same entropy as the earlier Windows app, so its sign-ins import unchanged. Nothing leaves the PC, and no password is ever seen. The bytes are held in `session::Secret`, which never prints and is zeroed on drop. The only `unsafe` code is the DPAPI and session-id calls in `switcher-win`.
+Riot Client keeps a "Stay signed in" sign-in in `%LOCALAPPDATA%\Riot Games\Riot Client\Data\RiotGamesPrivateSettings.yaml`. The app saves a copy per profile in `sessions\<id>.bin`, encrypted with Windows DPAPI for the current user, with the same entropy as the earlier Windows app, so its sign-ins import unchanged. Sign-ins never leave the PC, and no password is ever seen. The bytes are held in `session::Secret`, which never prints and is zeroed on drop. The only `unsafe` code is the DPAPI and session-id calls in `switcher-win`.
 
 `session::parse` reads only whether the file holds a sign-in, its PUUID (a `sub` cookie, a PSL `sub`, or the `sub` claim of the `id_token`) and its region.
 
@@ -98,14 +99,24 @@ The round close button at the top right, or Escape from anywhere on the page, re
 | Launch after switch | League of Legends or Riot Client only. Used when a switch starts Riot Client. |
 | Riot Client and League Client paths | Optional overrides: a local drive path to `RiotClientServices.exe` or `LeagueClient.exe`, or the folder that holds it. An empty value clears the override. When it is empty, a switch finds Riot Client from `RiotClientInstalls.json` and the default `X:\\Riot Games\\Riot Client` folders. Syncing finds League Client's lockfile through the League Client path. |
 | Sync the signed-in account | On by default. See [Syncing](#syncing). |
+| Keep running in the tray when closed | Off by default. See [Tray](#tray). |
+| Start with Windows | Off by default. Windows holds this one, not `prefs.json`. See [Tray](#tray). |
 | Decay alerts | Off by default. See below. |
 | Riot API key | Optional. See below. |
 
 Each setting saves on its own as soon as it changes, to `%APPDATA%\LeagueAccountSwitcher\prefs.json` through `rune::prefs`. The write is atomic. If it fails, the app shows the error and keeps the last saved value. If one value in the file can't be read, only that setting falls back to its default.
 
+### Tray
+
+The tray icon is there while the app runs. A click opens the window. Its menu opens the window, switches to one of the 20 accounts used last, with the current one checked, or exits. Switching opens the window too, since a switch may ask a question. `sync_tray` hands the tray a new menu only when something in it changed.
+
+With **Keep running in the tray when closed** on, closing the window hides it, and syncing and decay alerts carry on. Neither closing nor **Exit** quits while a sign-in is being changed. If the tray icon can't be set up, closing always quits, so the window can't be lost.
+
+**Start with Windows** adds the app to this user's `Run` registry key with `--tray`, which starts it without a window. The switch shows what Windows says. If the person turned the app off in Task Manager, only they can turn it back on, and the page says so. A release build rewrites its own entry at launch, so it follows the app to a new folder.
+
 ### Decay alerts
 
-Turning on decay alerts registers the app with Windows notifications (an AppUserModelID under `HKCU\Software\Classes\AppUserModelId`). Nothing is registered until then. **Send test notification** posts one silent toast on demand.
+Turning on decay alerts registers the app with Windows notifications (an AppUserModelID under `HKCU\Software\Classes\AppUserModelId`). **Send test notification** registers it too, then posts one silent toast. Nothing is registered before either.
 
 While alerts are on and the list holds saved accounts, the app checks once an hour. It sends one silent, grouped notification when any account is 0 to 2 days from Solo/Duo decay, and at most one every 24 hours. The rule lives in `switcher_core::reminder`. It uses the rank last synced for each profile. Demo accounts never count.
 

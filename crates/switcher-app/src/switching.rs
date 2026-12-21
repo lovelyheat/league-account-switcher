@@ -62,7 +62,7 @@ impl State {
         let Some(id) = self.removing.clone() else { return };
         let Some(name) = self.account(&id).map(Account::riot_id) else { return };
         // The running step may still save a sign-in for any profile, which would bring it back.
-        if self.switcher.is_working() || self.add_job.is_busy() || self.save_job.is_busy() {
+        if self.changing_sign_in() {
             self.notice =
                 Some(ListNotice::Failed(format!("A sign-in is being changed. Remove {name} once that's done.")));
             return;

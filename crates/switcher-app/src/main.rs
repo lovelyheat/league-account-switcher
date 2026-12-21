@@ -18,6 +18,7 @@ mod scenes;
 mod settings;
 mod switching;
 mod syncing;
+mod tray;
 mod ui;
 mod updates;
 
@@ -56,6 +57,7 @@ use settings::Section;
 use store::ProfileStore;
 use switching::ListNotice;
 use theme::Theme;
+use tray::StartupStatus;
 use typeface::{APP_NAME, BADGE, BODY, CAPTION, DISPLAY, NAME, NUMERIC, RANK, SMALL};
 use updates::UpdateResult;
 
@@ -97,6 +99,7 @@ struct Services {
     windows_app: Option<std::path::PathBuf>,
     /// Riot Client and League Client, read for sync. `None` reads nothing.
     live: Option<Arc<dyn live::Source>>,
+    startup: Arc<dyn tray::Startup>,
     /// Where `prefs.json` lives; the icon cache goes beside it.
     data_dir: Option<std::path::PathBuf>,
 }
@@ -134,6 +137,7 @@ impl Services {
                 .map(|d| std::path::PathBuf::from(d).join("LeagueAccountSwitcher"))
                 .filter(|d| d.join("accounts.json").is_file()),
             live: Some(Arc::new(live::System::new())),
+            startup: Arc::new(tray::RunKey),
             data_dir: dir,
         }
     }
@@ -151,6 +155,7 @@ impl Services {
             riot: Arc::new(riot::Offline),
             windows_app: None,
             live: None,
+            startup: Arc::new(tray::NoStartup),
             data_dir: None,
         }
     }
@@ -207,6 +212,12 @@ struct State {
     emblems: Vec<(Option<Tier>, Image)>,
     flags: Vec<(&'static str, Image)>,
     live: Option<Arc<dyn live::Source>>,
+    startup: Arc<dyn tray::Startup>,
+    startup_status: StartupStatus,
+    startup_job: Latest<StartupStatus>,
+    /// The window and tray icon. `None` when the tray couldn't be set up, and in headless runs.
+    shell: Option<Box<dyn tray::Shell>>,
+    tray_shown: Option<tray::Menu>,
     data_dir: Option<std::path::PathBuf>,
     probe_job: Latest<syncing::Probe>,
     next_probe: Option<SystemTime>,
@@ -279,6 +290,11 @@ impl State {
             emblems: Vec::new(),
             flags: Vec::new(),
             live: services.live,
+            startup: services.startup,
+            startup_status: StartupStatus::Checking,
+            startup_job: Latest::default(),
+            shell: None,
+            tray_shown: None,
             data_dir: services.data_dir,
             probe_job: Latest::default(),
             next_probe: None,
@@ -468,6 +484,10 @@ fn poll(s: &mut State, _: f64, tx: &mut Tx) -> bool {
         s.update = result;
         changed = true;
     }
+    if let Some(status) = s.startup_job.take() {
+        s.startup_status = status;
+        changed = true;
+    }
     if let Some((id, result)) = s.switch_job.take() {
         changed |= s.land_switch(&id, result, tx.wall_time());
     }
@@ -487,6 +507,7 @@ fn poll(s: &mut State, _: f64, tx: &mut Tx) -> bool {
         changed |= s.land_icons(icons);
     }
     s.schedule_probe(tx.wall_time(), tx);
+    s.sync_tray();
     if s.prefs.values.decay_alerts && !s.accounts_are_demo {
         let now = tx.wall_time();
         changed |= s.check_decay(now);
@@ -560,6 +581,7 @@ fn titlebar(s: &State, t: &Theme, insets: rune::ChromeInsets) -> El {
 fn setup(s: &mut State, waker: rune::Waker) {
     s.key_job.set_waker(waker.clone());
     s.update_job.set_waker(waker.clone());
+    s.startup_job.set_waker(waker.clone());
     s.switch_job.set_waker(waker.clone());
     s.add_job.set_waker(waker.clone());
     s.save_job.set_waker(waker.clone());
@@ -567,6 +589,7 @@ fn setup(s: &mut State, waker: rune::Waker) {
     s.refresh_job.set_waker(waker.clone());
     s.icon_job.set_waker(waker.clone());
     s.read_key();
+    s.read_startup();
     let cache = s.images.insert(ImageCache::new(waker));
     s.icon = Some(cache.load(ICON_PNG));
     s.emblems = EMBLEM_PNGS.iter().map(|&(tier, png)| (tier, cache.load(png))).collect();
@@ -595,7 +618,23 @@ fn main() {
     }
     let state = State::new();
     let scheme = state.prefs.values.theme;
-    App::new_with(spec(), move || state).titlebar(Titlebar::new(TITLEBAR_H)).color_scheme(scheme).run();
+    let mut app = App::new_with(spec(), move || state)
+        .titlebar(Titlebar::new(TITLEBAR_H))
+        .color_scheme(scheme)
+        .on_close_request(State::close_requested);
+    if !rune::is_headless() {
+        // Without a tray icon there would be no way back to a hidden window, so the app then
+        // always shows one, and closing it quits.
+        match tray::System::new(app.handle()) {
+            Ok(shell) => {
+                app.handle().update(move |s, _| s.shell = Some(Box::new(shell)));
+                let in_tray = std::env::args().any(|a| a == tray::START_ARG);
+                app = if in_tray { app.windowless() } else { app.keep_running() };
+            }
+            Err(e) => eprintln!("No tray icon: {e}"),
+        }
+    }
+    app.run();
 }
 
 #[cfg(test)]

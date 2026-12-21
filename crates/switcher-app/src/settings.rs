@@ -11,6 +11,7 @@ use crate::alerts::NotifyStatus;
 use crate::data::apikey::KeyStatus;
 use crate::data::prefs::{LaunchTarget, Pref};
 use crate::riot::paths::Client;
+use crate::tray::StartupStatus;
 use crate::ui::controls::{self, Tone, button, segment, segmented, switch};
 use crate::ui::theme::Theme;
 use crate::ui::typeface::{BODY, CAPTION, GROUP, LABEL, NAV, PILL, SECTION, SMALL, TITLE};
@@ -476,14 +477,34 @@ fn league(s: &State, t: &Theme) -> El {
                 .on_press(move |s: &mut State| _ = s.set_pref(Pref::LaunchTarget, |p| p.launch_target = target)),
         )
     });
-    let sync = values.auto_sync;
+    let (sync, keep) = (values.auto_sync, values.keep_in_tray);
+    let starts = s.startup_status == StartupStatus::On;
+    let toggle = switch("start-with-windows", "Start with Windows", starts, t);
+    let toggle = if s.startup_status == StartupStatus::Checking {
+        toggle
+    } else {
+        toggle.on_press(move |s: &mut State| s.set_startup(!starts))
+    };
+    let mut startup = setting("Start with Windows", Some("Opens in the tray, without a window."), toggle, t);
+    if let Some(problem) = s.startup_status.problem() {
+        startup = col().w_full().child(startup).child(
+            text(problem)
+                .key("startup-problem")
+                .role("alert")
+                .font(CAPTION)
+                .color(t.error)
+                .wrap()
+                .pb(14.0)
+                .live_region(LiveRegion::Polite),
+        );
+    }
     page_body(vec![
         group(
             "launch-group",
             Some("Launch"),
             vec![setting(
                 "Launch after switch",
-                Some("What a switch opens when Riot Client is closed. An open Riot Client is left as it is."),
+                Some("What a switch opens once the saved sign-in is restored."),
                 launch,
                 t,
             )],
@@ -493,18 +514,28 @@ fn league(s: &State, t: &Theme) -> El {
         group(
             "background",
             Some("Background"),
-            vec![setting(
-                "Sync the signed-in account",
-                Some("While Riot Client or League Client is open, keeps its level, icon and rank current."),
-                switch("auto-sync", "Sync the signed-in account", sync, t)
-                    .on_press(move |s: &mut State| _ = s.set_pref(Pref::AutoSync, |p| p.auto_sync = !sync)),
-                t,
-            )],
+            vec![
+                setting(
+                    "Sync the signed-in account",
+                    Some("While Riot Client or League Client is open, keeps its level, icon and rank current."),
+                    switch("auto-sync", "Sync the signed-in account", sync, t)
+                        .on_press(move |s: &mut State| _ = s.set_pref(Pref::AutoSync, |p| p.auto_sync = !sync)),
+                    t,
+                ),
+                setting(
+                    "Keep running in the tray when closed",
+                    Some("Closing the window hides it. Exit from the tray icon's menu."),
+                    switch("keep-in-tray", "Keep running in the tray when closed", keep, t)
+                        .on_press(move |s: &mut State| _ = s.set_pref(Pref::KeepInTray, |p| p.keep_in_tray = !keep)),
+                    t,
+                ),
+                startup,
+            ],
             t,
         ),
         note(
             "league-demo-note",
-            "A switch closes Riot and League, restores the saved sign-in and starts this Riot Client. It asks before closing a running match. Closing this window quits the app.",
+            "A switch closes Riot and League, restores the saved sign-in and starts this Riot Client. It asks before closing a running match.",
             t,
         ),
     ])
@@ -563,7 +594,7 @@ fn decay_alerts(s: &State, t: &Theme) -> El {
                 setting(
                     "Solo/Duo decay alerts",
                     Some(
-                        "One silent, grouped reminder per 24 hours for Diamond+ accounts with 2 days or less remaining. Works while the app is open.",
+                        "One silent, grouped reminder per 24 hours for Diamond+ accounts with 2 days or less remaining. Works while the app is open or in the tray.",
                     ),
                     toggle,
                     t,

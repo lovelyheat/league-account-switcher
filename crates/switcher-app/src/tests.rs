@@ -240,11 +240,11 @@ fn a_small_window_uses_tabs_scrolls_each_section_and_keeps_close_in_reach() {
 
     open_section(&mut rt, Section::Clients);
     assert_eq!(rt.scroll_offset_f64(settings::SCROLL).unwrap().1, 0.0, "a new section starts at its top");
-    assert!(!visible(&rt, "auto-sync"), "the section is taller than the window");
+    assert!(!visible(&rt, "start-with-windows"), "the section is taller than the window");
     rt.update(|_, tx| tx.scroll_to_bottom_instant(settings::SCROLL));
     settle(&mut rt);
-    assert!(visible(&rt, "auto-sync"));
-    for key in ["riot-path", "riot-path/save", "launch/Riot Client only", "auto-sync"] {
+    assert!(visible(&rt, "start-with-windows"));
+    for key in ["riot-path", "riot-path/save", "launch/Riot Client only", "keep-in-tray", "start-with-windows"] {
         let e = element(&rt, key);
         assert!(e.rect[0] >= 0.0 && e.rect[0] + e.rect[2] <= 420.0, "{key} fits the width");
     }
@@ -1348,6 +1348,113 @@ mod switching {
         assert!(rt.find("add-first").is_none());
         tap(&mut rt, "add-account");
         assert!(!rt.state.add.open);
+    }
+
+    use crate::tray::fake::Desk;
+    use rune::{CloseResponse, TrayItem};
+
+    /// A window with two saved accounts and a recorded tray.
+    fn app_in_tray(name: &str, fake: Arc<Fake>) -> (Runtime<State>, Desk, String) {
+        let mut rt = app_at(&scratch(name), fake, 860.0);
+        add(&mut rt, "Paper Crane#ORI", "EUW", "Main");
+        add(&mut rt, "Quiet Ember#MID", "KR", "");
+        let id = id_of(&rt, "Quiet Ember#MID");
+        save_sign_in(&mut rt, &id, P2);
+        let desk = Desk::default();
+        let shell = Box::new(desk.clone());
+        rt.update(move |s, _| s.shell = Some(shell));
+        run_poll(&mut rt);
+        (rt, desk, id)
+    }
+
+    fn close(rt: &mut Runtime<State>) -> CloseResponse {
+        let mut response = CloseResponse::Close;
+        rt.update(|s, tx| response = s.close_requested(tx));
+        response
+    }
+
+    #[test]
+    fn the_tray_lists_accounts_and_switches_to_one() {
+        let (mut rt, desk, id) = app_in_tray("tray-menu", Arc::new(Fake::installed()));
+        run_poll(&mut rt);
+        assert_eq!(desk.menus.lock().unwrap().len(), 1, "an unchanged menu isn't sent again");
+        let labels = |menu: &crate::tray::Menu| -> Vec<(String, bool)> {
+            let named = |i: &TrayItem| match i {
+                TrayItem::Check { label, checked, .. } => Some((label.clone(), *checked)),
+                _ => None,
+            };
+            menu.items.iter().filter_map(named).collect()
+        };
+        let mut shown = labels(&desk.menus.lock().unwrap()[0]);
+        shown.sort();
+        assert_eq!(shown, [("Main (EUW)".into(), false), ("Quiet Ember#MID (KR)".into(), false)]);
+
+        rt.update(|s, tx| s.tray_picked(&format!("switch/{id}"), tx));
+        assert_eq!(*desk.calls.lock().unwrap(), ["open"], "the window opens in case there's a question");
+        land(&mut rt);
+        run_poll(&mut rt);
+        let menu = desk.menus.lock().unwrap().last().unwrap().clone();
+        assert_eq!(labels(&menu)[0], ("Quiet Ember#MID (KR)".into(), true), "the current account leads, checked");
+        assert_eq!(menu.tooltip, "League Account Switcher: Quiet Ember#MID");
+
+        rt.update(|s, tx| s.tray_picked("switch/gone", tx));
+        assert!(rt.state.switcher.flow().is_none(), "an account removed since the menu opened starts nothing");
+    }
+
+    #[test]
+    fn closing_hides_to_the_tray_only_when_asked_and_when_there_is_one() {
+        let (mut rt, desk, _) = app_in_tray("tray-close", Arc::new(Fake::installed()));
+        assert_eq!(close(&mut rt), CloseResponse::Close);
+        assert!(desk.calls.lock().unwrap().is_empty());
+        rt.update(|s, _| s.prefs.values.keep_in_tray = true);
+        assert_eq!(close(&mut rt), CloseResponse::Defer);
+        assert_eq!(*desk.calls.lock().unwrap(), ["hide"]);
+        rt.update(|s, _| s.shell = None);
+        assert_eq!(close(&mut rt), CloseResponse::Close, "no tray icon, no way back to a hidden window");
+    }
+
+    #[test]
+    fn nothing_quits_the_app_while_a_sign_in_is_changing() {
+        let (open, gate) = mpsc::channel();
+        let fake = Arc::new(Fake { gate: Some(gate).into(), ..Fake::installed() });
+        let (mut rt, desk, id) = app_in_tray("tray-busy", fake);
+        tap(&mut rt, &format!("switch/{id}"));
+        assert_eq!(step(&rt), Some(Step::Working));
+        assert_eq!(close(&mut rt), CloseResponse::Defer);
+        rt.update(|s, tx| s.tray_picked("exit", tx));
+        assert_eq!(*desk.calls.lock().unwrap(), ["open"], "Exit shows why it didn't");
+        settle(&mut rt);
+        assert!(element(&rt, "list-notice").text.unwrap().starts_with("Wait for the sign-in change"));
+        open.send(()).unwrap();
+        open.send(()).unwrap();
+        land(&mut rt);
+        assert_eq!(close(&mut rt), CloseResponse::Close);
+    }
+
+    #[test]
+    fn start_with_windows_shows_what_windows_says() {
+        use crate::tray::fake::Registry;
+        let startup = |blocked| Arc::new(Registry(StartupStatus::Off.into(), blocked));
+        let open = |startup| {
+            let services = Services { startup, ..Services::offline() };
+            let mut rt = runtime_at(State::with(SystemTime::now(), TimeZone::system(), services), 860.0, 640.0);
+            rt.update(|s, _| s.read_startup());
+            land(&mut rt);
+            open_section(&mut rt, Section::Clients);
+            rt
+        };
+        let mut rt = open(startup(false));
+        assert_eq!(rt.state.startup_status, StartupStatus::Off);
+        for on in [StartupStatus::On, StartupStatus::Off] {
+            tap(&mut rt, "start-with-windows");
+            land(&mut rt);
+            assert_eq!(rt.state.startup_status, on);
+            assert!(rt.find("startup-problem").is_none());
+        }
+        let mut rt = open(startup(true));
+        tap(&mut rt, "start-with-windows");
+        land(&mut rt);
+        assert!(element(&rt, "startup-problem").text.unwrap().contains("Task Manager"));
     }
 
     #[test]
