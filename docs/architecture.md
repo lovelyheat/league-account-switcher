@@ -64,24 +64,24 @@ Riot Client keeps a "Stay signed in" sign-in in `%LOCALAPPDATA%\Riot Games\Riot 
 
 `riot/mod.rs` does the switching. `riot/tests.rs` covers every case on a fake host with a virtual clock, plus a proptest over saved sign-ins, the live file, what Riot writes while closing, consent and file locks.
 
-- **Switch** (a profile with a saved sign-in): checks the saved sign-in, finds Riot Client and checks for a running match first. Then it saves the live sign-in against whichever profile its PUUID names (else the profile last switched to, if that fits), closes the nine Riot and League processes in this Windows session (window close first, then `taskkill /F` after 3 s, giving up after 10 s), reads the file again once no program has it open, saves anything Riot refreshed while closing, writes the target's sign-in back and starts `RiotClientServices.exe` with the **Launch after switch** setting. The account is marked as last switched to, with its PUUID.
+- **Switch** (a profile with a saved sign-in): checks the saved sign-in, finds Riot Client and checks for a running match first. Then it saves the live sign-in against whichever profile its PUUID names (else the profile last switched to, but only if its own sign-in or record carries the same PUUID), closes the nine Riot and League processes in this Windows session (window close first, then `taskkill /F` after 3 s, giving up after 10 s), reads the file again once no program has it open, saves anything Riot refreshed while closing, writes the target's sign-in back and starts `RiotClientServices.exe` with the **Launch after switch** setting. The account is marked as last switched to, with its PUUID.
 - **Sign in** (a profile without one): the same saving and closing, then it clears the sign-in file and its `.bak` and starts Riot Client on its sign-in screen. Signing out inside Riot Client would end the outgoing account's saved sign-in, so the app never asks for that. Once the person signs in with "Stay signed in" and confirms the account, the sign-in is saved, unless its PUUID belongs to another profile.
-- **Questions** stop the switch before anything is closed or written: a running match (**Close game and switch**), a signed-in account no profile has saved (**Switch anyway**, bound to that account's PUUID), or the target already signed in (**Restart**). **Cancel** changes nothing, and isn't offered while files are changing.
+- **Questions** stop the switch before anything is closed or written: a running match (**Close game and switch**), a signed-in account no profile has saved (**Switch anyway**, bound to that account's PUUID), or the target already signed in (**Restart**). A sign-in is never filed under a profile that can't be shown to own it, and a saved sign-in whose PUUID contradicts its profile is not restored. **Cancel** changes nothing, and isn't offered while files are changing.
 - A failed restore offers **Try again**, **Sign in again** (for a saved sign-in Riot no longer accepts) and **Open settings**.
 
-A second press of the same button does nothing, and another account's button asks to finish or cancel the open switch first. Removing the target is refused while its switch is running.
+A second press of the same button does nothing, and another account's button asks to finish or cancel the open switch first. No profile can be removed while a sign-in is being changed, since the running step could save it back.
 
 Below 560 points tall, the header and filters scroll with the list, so the cards and the switch panel keep room.
 
 Decay badges count days on the local calendar, in the Windows time zone. The window redraws them when the local day changes.
 
-After a switch the app watches for up to two minutes whether Riot Client accepts the restored sign-in. If Riot Client rewrites the sign-in file without a session twice running, or answers signed out for 30 seconds, the sign-in was turned down: it expired or was signed out elsewhere. The card then shows **Sign in again**, and a sign-in for that account opens. The old copy is kept until a new one is saved.
+After a switch the app watches for up to two minutes whether Riot Client accepts the restored sign-in. If the sign-in file holds no session on two checks running, or answers signed out for 30 seconds, the sign-in was turned down: it expired or was signed out elsewhere. The card then shows **Sign in again**, and a sign-in for that account opens. The old copy is kept until a new one is saved.
 
 ## Syncing
 
 `riot/live.rs` reads the running clients. While **Sync the signed-in account** is on and Riot Client or League Client runs, the app asks them every 8 seconds who is signed in. It updates that profile's level, profile icon, region and Solo/Duo rank, matched by PUUID only. League Client is asked first, since only it knows the rank. Both are reached on `127.0.0.1` through their lockfiles. `riot/tls.rs` trusts only Riot's published root certificate (`crates/switcher-app/assets/certs/riotgames.der`) and refuses any other host, so the lockfile password can't be sent elsewhere. The session reply carries tokens; they are never read.
 
-**Refresh all accounts** in the header syncs the signed-in account. With a Riot API key saved, it also refreshes every other profile through `riot/api.rs`. Profiles never synced here take the Windows app's last known details, if it is installed. A change shown is saved at once; a sync that changes nothing only moves the sync time, saved every two minutes.
+**Refresh all accounts** in the header syncs the signed-in account. With a Riot API key saved, it also refreshes every other profile through `riot/api.rs`, stopping if Riot limits the requests. Profiles never synced here take the Windows app's last known details, if it is installed. A change shown is saved at once; a sync that changes nothing only moves the sync time, saved every two minutes.
 
 Profile icons come from Data Dragon (`ddragon.leagueoflegends.com`). They are cached as PNG files in `cache\icons` beside `accounts.json`, so each icon is downloaded once.
 
@@ -98,7 +98,6 @@ The round close button at the top right, or Escape from anywhere on the page, re
 | Launch after switch | League of Legends or Riot Client only. Used when a switch starts Riot Client. |
 | Riot Client and League Client paths | Optional overrides: a local drive path to `RiotClientServices.exe` or `LeagueClient.exe`, or the folder that holds it. An empty value clears the override. When it is empty, a switch finds Riot Client from `RiotClientInstalls.json` and the default `X:\\Riot Games\\Riot Client` folders. Syncing finds League Client's lockfile through the League Client path. |
 | Sync the signed-in account | On by default. See [Syncing](#syncing). |
-| Keep running in the tray | Saved, but nothing in the prototype acts on it yet. |
 | Decay alerts | Off by default. See below. |
 | Riot API key | Optional. See below. |
 
@@ -136,6 +135,16 @@ cargo run -p switcher-app
 Windows locks a running `league-switcher.exe`. To build while an older copy is open, set `CARGO_TARGET_DIR` to another folder, such as `target/alt`.
 
 The Solo/Duo decay rules, badge severity and their day arithmetic are also proved with [Kani](https://github.com/model-checking/kani) 0.68.0 over every tier, division, LP value and date from 0001 to 9999. On Linux or WSL, run `bash crates/switcher-core/proofs/run.sh`. It prints `verify-decay: PASS` only when all three proofs hold and none passes trivially.
+
+## One copy at a time
+
+`main` claims a per-user instance before it moves or reads any data. A second launch brings the first window forward and exits, since two copies would overwrite each other's `accounts.json` and fight over Riot's file. If Windows names no data folder, the app opens with saving off rather than keeping sign-ins in memory.
+
+## Release
+
+`version` in the root `Cargo.toml` is the release version. `build.rs` embeds it with the icon and `app.manifest`. The C runtime is linked in (`.cargo/config.toml`), so a PC without the Visual C++ redistributable can run it. Release builds have no console, so use a debug build for headless output.
+
+From a clean checkout of the commit to tag, `pwsh scripts/package.ps1` builds `publish/LeagueAccountSwitcher-win-x64.zip`. Keep that name: this app and the earlier Windows app both look for it. Tag that exact commit, because both compare commits rather than version numbers. A squash merge makes a new commit, so package after merging.
 
 ## Headless snapshots
 

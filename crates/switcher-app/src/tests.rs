@@ -240,11 +240,11 @@ fn a_small_window_uses_tabs_scrolls_each_section_and_keeps_close_in_reach() {
 
     open_section(&mut rt, Section::Clients);
     assert_eq!(rt.scroll_offset_f64(settings::SCROLL).unwrap().1, 0.0, "a new section starts at its top");
-    assert!(!visible(&rt, "keep-in-tray"), "the section is taller than the window");
+    assert!(!visible(&rt, "auto-sync"), "the section is taller than the window");
     rt.update(|_, tx| tx.scroll_to_bottom_instant(settings::SCROLL));
     settle(&mut rt);
-    assert!(visible(&rt, "keep-in-tray"));
-    for key in ["riot-path", "riot-path/save", "launch/Riot Client only", "keep-in-tray"] {
+    assert!(visible(&rt, "auto-sync"));
+    for key in ["riot-path", "riot-path/save", "launch/Riot Client only", "auto-sync"] {
         let e = element(&rt, key);
         assert!(e.rect[0] >= 0.0 && e.rect[0] + e.rect[2] <= 420.0, "{key} fits the width");
     }
@@ -422,12 +422,11 @@ fn toggles_and_the_launch_target_save_one_by_one() {
     let mut rt = runtime(860.0);
     open_section(&mut rt, Section::Clients);
     tap(&mut rt, "auto-sync");
-    tap(&mut rt, "keep-in-tray");
     tap(&mut rt, "launch/Riot Client only");
     let p = &rt.state.prefs.values;
-    assert!(!p.auto_sync && p.keep_in_tray);
+    assert!(!p.auto_sync);
     assert_eq!(p.launch_target, prefs::LaunchTarget::RiotClient);
-    assert_eq!(rt.state.prefs.raw(Pref::KeepInTray).and_then(|v| v.as_bool()), Some(true));
+    assert_eq!(rt.state.prefs.raw(Pref::AutoSync).and_then(|v| v.as_bool()), Some(false));
     assert_eq!(rt.state.prefs.raw(Pref::DecayAlerts), None, "untouched preferences stay unset");
 }
 
@@ -1287,6 +1286,68 @@ mod switching {
         rt.update(|s, _| _ = s.switcher.cancel());
         settle(&mut rt);
         assert!(shows(&rt, "Sign in"), "the card offers a new sign-in, not a switch");
+    }
+
+    #[test]
+    fn a_probe_from_before_a_switch_says_nothing_about_it() {
+        let mut rt = app_live(&scratch("stale-probe"), Arc::default(), Arc::new(Clients::default()), None);
+        rt.update(|s, _| s.prefs.values.auto_sync = false);
+        let watch = |id: &str, puuid: &str, written| {
+            let switched = riot::Switched { puuid: Some(puuid.into()), written };
+            crate::syncing::Watch::new(AccountId(id.into()), &switched, 1)
+        };
+        let signed_in = |puuid: &str| {
+            let mut live = crate::live::Live::default();
+            signed_in_as(&mut live, puuid, "Paper Crane", "ORI");
+            live
+        };
+        let now = SystemTime::now();
+        rt.update(|s, _| {
+            s.watch = Some(watch("b", P2, 7));
+            let watched = Some((AccountId("a".into()), 5, 1));
+            s.land_probe(crate::syncing::Probe { live: signed_in(P1), watched, ..Default::default() }, now);
+            assert!(s.watch.is_some(), "the earlier account being signed in doesn't end the watch");
+            s.land_probe(crate::syncing::Probe { live: signed_in(P1), ..Default::default() }, now);
+            assert!(s.watch.is_some(), "nor does a probe from before any switch");
+            let watched = Some((AccountId("b".into()), 7, 1));
+            s.land_probe(crate::syncing::Probe { live: signed_in(P2), watched, ..Default::default() }, now);
+            assert!(s.watch.is_none());
+        });
+    }
+
+    #[test]
+    fn no_profile_is_removed_while_a_step_may_still_save_its_sign_in() {
+        let (open, gate) = mpsc::channel();
+        let fake = Arc::new(Fake { gate: Some(gate).into(), ..Fake::installed() });
+        let mut rt = app_at(&scratch("remove-busy"), fake, 860.0);
+        add(&mut rt, "Paper Crane#ORI", "EUW", "");
+        add(&mut rt, "Quiet Ember#MID", "EUW", "");
+        let (a, b) = (id_of(&rt, "Paper Crane#ORI"), id_of(&rt, "Quiet Ember#MID"));
+        save_sign_in(&mut rt, &a, P1);
+        save_sign_in(&mut rt, &b, P2);
+        tap(&mut rt, &format!("switch/{b}"));
+        assert_eq!(step(&rt), Some(Step::Working));
+        tap(&mut rt, &format!("remove/{a}"));
+        tap(&mut rt, &format!("remove/{a}/yes"));
+        assert_eq!(rt.state.accounts.len(), 2);
+        assert!(element(&rt, "list-notice").text.unwrap().starts_with("A sign-in is being changed."));
+        open.send(()).unwrap();
+        open.send(()).unwrap();
+        land(&mut rt);
+        tap(&mut rt, &format!("remove/{a}/yes"));
+        assert_eq!(rt.state.accounts.len(), 1);
+        assert!(!rt.state.has_sign_in(&AccountId(a)));
+    }
+
+    #[test]
+    fn without_a_data_folder_nothing_can_be_added() {
+        let (profiles, loaded) = ProfileStore::unavailable();
+        let services = Services { profiles, loaded, ..Services::offline() };
+        let mut rt = runtime_at(State::with(SystemTime::now(), TimeZone::system(), services), 860.0, 640.0);
+        assert_eq!(element(&rt, "load-error").role, "alert");
+        assert!(rt.find("add-first").is_none());
+        tap(&mut rt, "add-account");
+        assert!(!rt.state.add.open);
     }
 
     #[test]

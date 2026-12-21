@@ -61,8 +61,10 @@ impl State {
     pub fn confirm_remove(&mut self, tx: &mut Tx) {
         let Some(id) = self.removing.clone() else { return };
         let Some(name) = self.account(&id).map(Account::riot_id) else { return };
-        if self.switcher.target() == Some(&id) && self.switcher.is_working() {
-            self.notice = Some(ListNotice::Failed(format!("{name} is being switched to. Remove it once that's done.")));
+        // The running step may still save a sign-in for any profile, which would bring it back.
+        if self.switcher.is_working() || self.add_job.is_busy() || self.save_job.is_busy() {
+            self.notice =
+                Some(ListNotice::Failed(format!("A sign-in is being changed. Remove {name} once that's done.")));
             return;
         }
         let next = self.accounts.iter().filter(|a| a.id != id).cloned().collect();
@@ -168,7 +170,10 @@ impl State {
                 }
                 Outcome::Done
             }
-            Ok(None) => Outcome::SignIn,
+            Ok(None) => {
+                self.watch = None;
+                Outcome::SignIn
+            }
             Err(riot::Stop::Ask(ask)) => Outcome::Ask(ask),
             Err(riot::Stop::Failed(e)) => Outcome::Failed(e),
             Err(riot::Stop::NoSignIn) => {
@@ -246,7 +251,11 @@ impl State {
         let (session, info) = riot.capture()?;
         let target = self.account(id).ok_or("This profile was removed.")?;
         let name = target.riot_id();
-        if let Some(p) = &info.puuid {
+        // Riot's file must say whose it is: the person's word alone could file it wrongly for good.
+        let Some(p) = &info.puuid else {
+            return Err("Riot Client's sign-in doesn't say whose it is yet. Wait for its home screen, then confirm again. Nothing was saved.".into());
+        };
+        {
             if let Some(other) = self
                 .accounts
                 .iter()
@@ -258,21 +267,14 @@ impl State {
                 return Err(format!("Riot Client is signed in to another account, not {name}. Nothing was saved."));
             }
         }
-        let previous = self.sessions.load(id).ok().flatten();
-        self.sessions.save(id, &session)?;
         let mut next = self.accounts.clone();
         if let Some(a) = next.iter_mut().find(|a| &a.id == id) {
             a.last_switched_at = Some(unix(now));
             a.puuid = a.puuid.take().or(info.puuid);
             a.sign_in_rejected = false;
         }
-        if let Err(e) = self.commit(next) {
-            match previous {
-                Some(p) => self.sessions.save(id, &p).ok(),
-                None => self.sessions.delete(id).ok(),
-            };
-            return Err(e);
-        }
+        let sessions = self.sessions.clone();
+        sessions.save_with(id, &session, || self.commit(next))?;
         Ok(name)
     }
 

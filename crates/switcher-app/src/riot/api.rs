@@ -15,6 +15,7 @@ const TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_BODY: u64 = 1 << 20;
 const SOLO: &str = "RANKED_SOLO_5x5";
 
+pub const LIMITED: &str = "The Riot API rate limit was reached. Try again shortly.";
 pub const BAD_KEY: &str =
     "The Riot API key is invalid or expired. Update it in Settings; development keys expire every 24 hours.";
 
@@ -52,7 +53,7 @@ fn get(transport: &dyn Transport, url: String, key: &str) -> Result<Option<Value
         200..=299 => {}
         404 => return Ok(None),
         401 | 403 => return Err(BAD_KEY.into()),
-        429 => return Err("The Riot API rate limit was reached. Try again shortly.".into()),
+        429 => return Err(LIMITED.into()),
         s => return Err(format!("The Riot API request failed (HTTP {s}).")),
     }
     let mut body = Vec::new();

@@ -253,18 +253,8 @@ impl State {
             a.alias = Some(alias.to_owned());
         }
         let name = a.riot_id();
-        let previous = self.sessions.load(&id)?;
-        self.sessions.save(&id, &session)?;
-        if let Err(e) = self.commit(next) {
-            let restored = match previous {
-                Some(p) => self.sessions.save(&id, &p),
-                None => self.sessions.delete(&id),
-            };
-            return Err(match restored {
-                Ok(()) => e,
-                Err(r) => format!("{e} The previous sign-in couldn't be put back: {r}"),
-            });
-        }
+        let sessions = self.sessions.clone();
+        sessions.save_with(&id, &session, || self.commit(next))?;
         self.request_icons();
         let message = if found.existing.is_some() {
             format!("Updated the saved sign-in for {name}.")
@@ -306,6 +296,7 @@ impl State {
         }
         self.add.opening = match result {
             Ok(()) => {
+                self.watch = None;
                 let generation = self.add.generation.wrapping_add(1);
                 self.add = AddFlow { open: true, generation, ..AddFlow::default() };
                 self.next_probe = None;

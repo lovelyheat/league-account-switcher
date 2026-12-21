@@ -1200,7 +1200,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "switcher-app"
-version = "0.1.0"
+version = "2.0.0"
 dependencies = [
  "jiff",
  "proptest",
@@ -1215,11 +1215,11 @@ dependencies = [
 
 [[package]]
 name = "switcher-core"
-version = "0.1.0"
+version = "2.0.0"
 
 [[package]]
 name = "switcher-win"
-version = "0.1.0"
+version = "2.0.0"
 
 [[package]]
 name = "syn"

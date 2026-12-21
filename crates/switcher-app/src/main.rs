@@ -1,10 +1,12 @@
-//! Rune prototype of the account list and its settings page. It keeps saved profiles, their
-//! encrypted Riot sign-ins and its own preferences apart from the Windows app's files, switches
+//! League Account Switcher: the account list and its settings page. It keeps saved profiles, their
+//! encrypted Riot sign-ins and its own preferences apart from the earlier Windows app's files, switches
 //! Riot Client between saved sign-ins in one click, keeps an optional Riot API key in Windows
 //! Credential Manager, posts notifications only after the person sets them up, and reaches
 //! GitHub only when asked.
 
 #![forbid(unsafe_code)]
+// Debug builds keep a console for logs and headless output.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accounts;
 mod adding;
@@ -112,7 +114,7 @@ impl Services {
         };
         let (profiles, loaded) = match &dir {
             Some(dir) => ProfileStore::at(dir.join(store::FILE)),
-            None => (ProfileStore::memory(), Ok(Vec::new())),
+            None => ProfileStore::unavailable(),
         };
         let sessions = match &dir {
             Some(dir) => SessionStore::at(dir.join(sessions::DIR)),
@@ -546,7 +548,7 @@ fn titlebar(s: &State, t: &Theme, insets: rune::ChromeInsets) -> El {
         .border_sides([0.0, 0.0, 1.0, 0.0], t.line)
         .window_drag()
         .child(icon)
-        .child(text("League Account Switcher").font(APP_NAME).color(t.text_dim).truncate().shrink());
+        .child(text(alerts::APP_NAME).font(APP_NAME).color(t.text_dim).truncate().shrink());
     if s.accounts_are_demo {
         bar = bar.child(
             tag("DEMO DATA", t).key("demo-tag").help("Every account shown is fictional and nothing here is saved."),
@@ -581,11 +583,16 @@ fn spec() -> AppSpec<State> {
         setup: Some(setup),
         poll: Some(poll),
         min_size: Some((380.0, 360.0)),
-        ..AppSpec::new("League Account Switcher (Rune prototype)", (860.0, 660.0), State::new, view)
+        ..AppSpec::new(alerts::APP_NAME, (860.0, 660.0), State::new, view)
     }
 }
 
 fn main() {
+    // Two copies would overwrite each other's account list and fight over Riot's sign-in file.
+    // This comes before any data is moved or read. A second launch brings the first forward.
+    if !rune::is_headless() && !rune::single_instance(prefs::APP_ID) {
+        return;
+    }
     let state = State::new();
     let scheme = state.prefs.values.theme;
     App::new_with(spec(), move || state).titlebar(Titlebar::new(TITLEBAR_H)).color_scheme(scheme).run();

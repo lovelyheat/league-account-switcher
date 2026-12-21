@@ -1,4 +1,4 @@
-//! Fictional accounts for the prototype. None of these names belong to real players.
+//! Fictional accounts for scenes and tests. None of these names belong to real players.
 
 use crate::account::{Account, AccountId};
 use crate::date::Day;
@@ -130,7 +130,7 @@ const SPECS: &[Spec] = &[
 ];
 
 /// Demo accounts whose decay estimates are relative to `today`, so the badges read the same on
-/// any day the prototype runs.
+/// any day the app runs.
 pub fn accounts(today: Day, now_unix: i64) -> Vec<Account> {
     SPECS
         .iter()

@@ -1,4 +1,7 @@
+use std::path::Path;
 use std::process::Command;
+
+use rune_update::win_install::resources::Resources;
 
 fn main() {
     println!("cargo:rerun-if-env-changed=SWITCHER_BUILD_COMMIT");
@@ -9,6 +12,18 @@ fn main() {
         println!("cargo:rerun-if-changed={dir}/packed-refs");
     }
     println!("cargo:rustc-env=SWITCHER_BUILD_COMMIT={commit}");
+    if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows") {
+        rune_update::win_install::resources::embed(
+            &Resources::new(
+                Path::new("assets/app-icon.ico"),
+                Path::new("app.manifest"),
+                "LeagueAccountSwitcher.exe",
+                env!("CARGO_PKG_VERSION"),
+            )
+            .names("League Account Switcher", "League Account Switcher", env!("CARGO_PKG_AUTHORS")),
+        )
+        .expect("the icon, manifest and version embed");
+    }
 }
 
 fn git_head() -> Option<String> {

@@ -1,4 +1,4 @@
-//! Saved profiles, in `accounts.json` beside the prototype's own `prefs.json`. The Windows app's
+//! Saved profiles, in `accounts.json` beside `prefs.json`. The Windows app's
 //! files are never read or written. Each save replaces the whole file atomically. A file that
 //! exists but can't be read is left as it is, and saving stays off until it is fixed or moved, so
 //! nothing in it is overwritten.
@@ -23,6 +23,13 @@ impl ProfileStore {
     /// Profiles that live only as long as this value: tests and headless runs.
     pub fn memory() -> ProfileStore {
         ProfileStore { path: None, blocked: None }
+    }
+
+    /// No folder to keep profiles in. Saving is refused rather than kept in memory, where a
+    /// saved sign-in would vanish when the app closes.
+    pub fn unavailable() -> (ProfileStore, Result<Vec<Account>, String>) {
+        let e = "Windows didn't say where this app can keep its data (APPDATA isn't set), so accounts can't be saved.";
+        (ProfileStore { path: None, blocked: Some(e.into()) }, Err(e.into()))
     }
 
     /// The store at `path` and what it holds. On a read error the store refuses to save.

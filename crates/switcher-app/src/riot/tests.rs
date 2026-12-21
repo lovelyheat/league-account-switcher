@@ -219,7 +219,8 @@ fn outgoing_session_is_saved_before_clients_are_closed() {
 
 #[test]
 fn tokens_written_during_shutdown_are_saved() {
-    let t = T::new();
+    let mut t = T::new();
+    t.accounts.push(account("outgoing", Some(OUTGOING)));
     t.save("target", &s(TARGET));
     t.live(&session(OUTGOING, "before"));
     t.run("RiotClientServices");
@@ -230,7 +231,8 @@ fn tokens_written_during_shutdown_are_saved() {
 
 #[test]
 fn sign_out_during_shutdown_does_not_replace_the_backup() {
-    let t = T::new();
+    let mut t = T::new();
+    t.accounts.push(account("outgoing", Some(OUTGOING)));
     t.save("target", &s(TARGET));
     t.live(&s(OUTGOING));
     t.run("RiotClientServices");
@@ -305,13 +307,26 @@ fn running_match_aborts_switch_and_fresh_login_without_consent() {
 }
 
 #[test]
-fn riot_api_puuid_does_not_block_the_backup() {
+fn a_sign_in_is_never_filed_under_a_profile_that_may_not_own_it() {
     let mut t = T::new();
     t.accounts.push(account("outgoing", Some(&"x".repeat(78))));
     t.save("target", &s(TARGET));
     t.live(&s(OUTGOING));
-    t.switch(Some("outgoing"), Consent::default()).unwrap();
-    assert!(t.store.has(&id("outgoing")));
+    let ask = Err(ask_unsaved(Some(OUTGOING)));
+    assert_eq!(t.switch(Some("outgoing"), Consent::default()), ask, "a malformed PUUID proves nothing");
+    t.accounts.last_mut().unwrap().puuid = None;
+    assert_eq!(t.switch(Some("outgoing"), Consent::default()), ask);
+    assert!(!t.store.has(&id("outgoing")));
+    assert!(t.w().calls.is_empty(), "nothing was closed");
+}
+
+#[test]
+fn a_saved_sign_in_that_is_another_accounts_is_not_restored() {
+    let mut t = T::new();
+    t.accounts = vec![account("target", Some(TARGET))];
+    t.save("target", &s(STRANGER));
+    assert!(matches!(t.switch(None, Consent::default()), Err(Stop::Failed(e)) if e.contains("another account")));
+    assert!(t.w().calls.is_empty() && t.starts().is_empty());
 }
 
 #[test]
@@ -485,7 +500,8 @@ fn switch_reports_progress() {
 
 #[test]
 fn fresh_login_backs_up_clears_and_launches_league() {
-    let t = T::new();
+    let mut t = T::new();
+    t.accounts.push(account("outgoing", Some(OUTGOING)));
     t.live(&s(OUTGOING));
     t.w().bak = true;
     t.run("RiotClientServices");
@@ -513,7 +529,8 @@ fn no_active_session_is_reported_safely() {
 
 #[test]
 fn progress_never_carries_a_token() {
-    let t = T::new();
+    let mut t = T::new();
+    t.accounts.push(account("outgoing", Some(OUTGOING)));
     t.save("target", &session(TARGET, "SECRET-TARGET"));
     t.live(&session(OUTGOING, "SECRET-OUT"));
     t.run("RiotClientServices");

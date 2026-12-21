@@ -476,7 +476,7 @@ fn league(s: &State, t: &Theme) -> El {
                 .on_press(move |s: &mut State| _ = s.set_pref(Pref::LaunchTarget, |p| p.launch_target = target)),
         )
     });
-    let (sync, tray) = (values.auto_sync, values.keep_in_tray);
+    let sync = values.auto_sync;
     page_body(vec![
         group(
             "launch-group",
@@ -493,27 +493,18 @@ fn league(s: &State, t: &Theme) -> El {
         group(
             "background",
             Some("Background"),
-            vec![
-                setting(
-                    "Sync the signed-in account",
-                    Some("While Riot Client or League Client is open, keeps its level, icon and rank current."),
-                    switch("auto-sync", "Sync the signed-in account", sync, t)
-                        .on_press(move |s: &mut State| _ = s.set_pref(Pref::AutoSync, |p| p.auto_sync = !sync)),
-                    t,
-                ),
-                setting(
-                    "Keep running in the tray when closed",
-                    None,
-                    switch("keep-in-tray", "Keep running in the tray when closed", tray, t)
-                        .on_press(move |s: &mut State| _ = s.set_pref(Pref::KeepInTray, |p| p.keep_in_tray = !tray)),
-                    t,
-                ),
-            ],
+            vec![setting(
+                "Sync the signed-in account",
+                Some("While Riot Client or League Client is open, keeps its level, icon and rank current."),
+                switch("auto-sync", "Sync the signed-in account", sync, t)
+                    .on_press(move |s: &mut State| _ = s.set_pref(Pref::AutoSync, |p| p.auto_sync = !sync)),
+                t,
+            )],
             t,
         ),
         note(
             "league-demo-note",
-            "A switch closes Riot and League, restores the saved sign-in and starts this Riot Client. It asks before closing a running match. There's no tray icon yet, so closing the window quits.",
+            "A switch closes Riot and League, restores the saved sign-in and starts this Riot Client. It asks before closing a running match. Closing this window quits the app.",
             t,
         ),
     ])
@@ -629,7 +620,7 @@ fn api_key(s: &State, t: &Theme) -> El {
                     .wrap(),
             ),
         col().w_full().gap(8.0).child(actions).child(status),
-        note("api-demo-note", "Prototype: the key is stored, but nothing here sends it to Riot yet.", t),
+        note("api-note", "The key is sent only to Riot's own API, and only when you refresh all accounts.", t),
     ])
 }
 

@@ -14,6 +14,8 @@ const PACKAGE: &str = "LeagueAccountSwitcher-win-x64.zip";
 const TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_BODY: u64 = 4 << 20;
 
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub const IDLE: &str = "Checks GitHub Releases only when you click.";
 pub const CHECKING: &str = "Checking GitHub Releases…";
 
@@ -23,7 +25,7 @@ pub fn build_commit() -> Option<&'static str> {
 }
 
 pub fn build_label(commit: Option<&str>) -> String {
-    commit.map_or_else(|| "Build commit unavailable".into(), |c| format!("Build {}", &c[..8]))
+    commit.map_or_else(|| format!("Version {VERSION}"), |c| format!("Version {VERSION} · build {}", &c[..8]))
 }
 
 /// Headless runs reach no network.
@@ -349,7 +351,7 @@ mod tests {
 
     #[test]
     fn the_build_label_shows_a_short_commit() {
-        assert_eq!(build_label(Some(CURRENT)), "Build aaaaaaaa");
-        assert_eq!(build_label(None), "Build commit unavailable");
+        assert_eq!(build_label(Some(CURRENT)), format!("Version {VERSION} · build aaaaaaaa"));
+        assert_eq!(build_label(None), format!("Version {VERSION}"));
     }
 }

@@ -45,31 +45,13 @@ impl SessionStore {
             return Err("An empty sign-in can't be saved.".into());
         }
         let sealed = switcher_win::protect(session.bytes(), ENTROPY)?;
-        match self.path(id)? {
-            Some(path) => write_atomic(&path, &sealed).map_err(|e| format!("Couldn't save the sign-in: {e}.")),
-            None => {
-                let mut mem = self.memory.lock().unwrap();
-                mem.retain(|(k, _)| k != id);
-                mem.push((id.clone(), sealed));
-                Ok(())
-            }
-        }
+        self.put(id, sealed)
     }
 
     /// The saved sign-in, `Ok(None)` when there is none, or an error when one exists but can't be
     /// read or decrypted.
     pub fn load(&self, id: &AccountId) -> Result<Option<Secret>, String> {
-        let sealed = match self.path(id)? {
-            Some(path) => match fs::read(&path) {
-                Ok(bytes) => bytes,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-                Err(e) => return Err(format!("Couldn't read the saved sign-in: {e}.")),
-            },
-            None => match self.memory.lock().unwrap().iter().find(|(k, _)| k == id) {
-                Some((_, sealed)) => sealed.clone(),
-                None => return Ok(None),
-            },
-        };
+        let Some(sealed) = self.sealed(id)? else { return Ok(None) };
         switcher_win::unprotect(&sealed, ENTROPY).map(|plain| Some(Secret::new(plain)))
     }
 
@@ -94,6 +76,52 @@ impl SessionStore {
                 Ok(())
             }
         }
+    }
+
+    /// The encrypted bytes on file, whether or not they still decrypt.
+    fn sealed(&self, id: &AccountId) -> Result<Option<Vec<u8>>, String> {
+        match self.path(id)? {
+            Some(path) => match fs::read(&path) {
+                Ok(bytes) => Ok(Some(bytes)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(format!("Couldn't read the saved sign-in: {e}.")),
+            },
+            None => Ok(self.memory.lock().unwrap().iter().find(|(k, _)| k == id).map(|(_, s)| s.clone())),
+        }
+    }
+
+    fn put(&self, id: &AccountId, sealed: Vec<u8>) -> Result<(), String> {
+        match self.path(id)? {
+            Some(path) => write_atomic(&path, &sealed).map_err(|e| format!("Couldn't save the sign-in: {e}.")),
+            None => {
+                let mut mem = self.memory.lock().unwrap();
+                mem.retain(|(k, _)| k != id);
+                mem.push((id.clone(), sealed));
+                Ok(())
+            }
+        }
+    }
+
+    /// Saves `session`, then runs `commit`. If that fails, whatever was on file before comes back
+    /// byte for byte, even a copy that no longer decrypts.
+    pub fn save_with(
+        &self,
+        id: &AccountId,
+        session: &Secret,
+        commit: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), String> {
+        let previous = self.sealed(id)?;
+        self.save(id, session)?;
+        commit().map_err(|e| {
+            let restored = match previous {
+                Some(sealed) => self.put(id, sealed),
+                None => self.delete(id),
+            };
+            match restored {
+                Ok(()) => e,
+                Err(r) => format!("{e} The previous sign-in couldn't be put back: {r}"),
+            }
+        })
     }
 
     /// Copies an already-encrypted file the Windows app saved, after checking it decrypts.
@@ -157,5 +185,20 @@ pub mod tests {
         store.import_sealed(&id("1f8fa8b15a324db995a19c0dbcd51b07"), &sealed).unwrap();
         assert_eq!(store.load(&id("1f8fa8b15a324db995a19c0dbcd51b07")).unwrap().unwrap().bytes(), b"psl: x");
         assert!(store.import_sealed(&id("p2"), b"not dpapi").is_err());
+    }
+
+    #[test]
+    fn a_failed_commit_puts_back_even_an_unreadable_copy() {
+        let dir = scratch("rollback");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("p1.bin"), b"garbage").unwrap();
+        let store = SessionStore::at(&dir);
+        let new = Secret::new(b"new".to_vec());
+        assert_eq!(store.save_with(&id("p1"), &new, || Err("full disk".into())), Err("full disk".into()));
+        assert_eq!(fs::read(dir.join("p1.bin")).unwrap(), b"garbage");
+        assert!(store.save_with(&id("p2"), &new, || Err("full disk".into())).is_err());
+        assert!(!store.has(&id("p2")), "nothing was there, so nothing is left");
+        store.save_with(&id("p1"), &new, || Ok(())).unwrap();
+        assert_eq!(store.load(&id("p1")).unwrap(), Some(new), "an unreadable copy can be replaced");
     }
 }

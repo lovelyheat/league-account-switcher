@@ -43,6 +43,8 @@ pub struct FileState {
 pub struct Probe {
     pub live: Live,
     pub file: Option<FileState>,
+    /// The switch being watched when the probe began. It says nothing about any other.
+    pub watched: Option<(AccountId, u64, i64)>,
     /// For the add panel open at the time, by its generation: who the sign-in file belongs to, or
     /// `None` when it couldn't be read.
     pub sign_in: Option<(u32, Option<SessionInfo>)>,
@@ -60,6 +62,10 @@ pub struct Watch {
 }
 
 impl Watch {
+    fn key(&self) -> (AccountId, u64, i64) {
+        (self.id.clone(), self.written, self.started)
+    }
+
     pub fn new(id: AccountId, switched: &riot::Switched, now: i64) -> Watch {
         Watch {
             id,
@@ -85,8 +91,8 @@ fn same(a: Option<&str>, b: Option<&str>) -> bool {
     matches!((a, b), (Some(a), Some(b)) if a.eq_ignore_ascii_case(b))
 }
 
-/// What one probe says about the watched sign-in. Riot Client rewriting the file without a sign-in
-/// twice running, or staying signed out for `SIGNED_OUT_FOR`, means it turned the sign-in down.
+/// What one probe says about the watched sign-in. Riot's file holding no sign-in on
+/// two checks running, or staying signed out for `SIGNED_OUT_FOR`, means it turned the sign-in down.
 pub fn judge(w: &mut Watch, probe: &Probe, now: i64) -> Verdict {
     if let Some(login) = &probe.live.riot_client
         && login.signed_in
@@ -206,12 +212,14 @@ pub fn refresh(i: RefreshInputs) -> Refreshed {
     .filter(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_graphic()));
     if let Some(key) = &key {
         out.had_key = true;
-        for a in &i.accounts {
+        // The clients just gave the signed-in account's details, and they know more than the API.
+        let live = out.live.as_ref().map(|l| l.puuid.clone());
+        for a in i.accounts.iter().filter(|a| !same(a.puuid.as_deref(), live.as_deref())) {
             match api::refresh(&*i.transport, key, a, i.today, i.now) {
                 Ok(Some(s)) => out.by_api.push((a.id.clone(), s)),
                 Ok(None) => {}
                 Err(e) => {
-                    let stop = e == api::BAD_KEY;
+                    let stop = e == api::BAD_KEY || e == api::LIMITED;
                     out.error.get_or_insert(e);
                     if stop {
                         break;
@@ -244,7 +252,7 @@ impl State {
     fn live_enabled(&self) -> bool {
         self.live.is_some()
             && !self.accounts_are_demo
-            && (self.prefs.values.auto_sync || self.watch.is_some() || self.add.open)
+            && ((self.prefs.values.auto_sync && !self.accounts.is_empty()) || self.watch.is_some() || self.add.open)
     }
 
     /// Starts the next probe when one is due, and wakes the window for the one after.
@@ -273,6 +281,7 @@ impl State {
         let (today, _) = clock::local_day(now, &self.zone);
         let league = self.prefs.values.league_client_path.clone();
         let watch = self.watch.as_ref().map(|w| w.expected.clone());
+        let watched = self.watch.as_ref().map(Watch::key);
         let adding = self.add.open.then_some(self.add.generation);
         let host = self.riot.clone();
         let at = unix(now);
@@ -283,7 +292,7 @@ impl State {
                 return Probe { live, ..Probe::default() };
             }
             let Ok(bytes) = host.read(false) else {
-                return Probe { live, file: None, sign_in: adding.map(|g| (g, None)) };
+                return Probe { live, watched, file: None, sign_in: adding.map(|g| (g, None)) };
             };
             let secret = bytes.map(Secret::new);
             let info = secret.as_ref().map(Secret::info).unwrap_or_default();
@@ -292,7 +301,7 @@ impl State {
                 fingerprint: secret.as_ref().map_or(0, Secret::fingerprint),
                 matches: secret.is_some() && (expected.is_none() || same(info.puuid.as_deref(), expected.as_deref())),
             });
-            Probe { live, file, sign_in: adding.map(|g| (g, Some(info))) }
+            Probe { live, watched, file, sign_in: adding.map(|g| (g, Some(info))) }
         });
     }
 
@@ -305,7 +314,7 @@ impl State {
         if let Some((generation, file)) = probe.sign_in.clone() {
             changed |= self.land_seen(generation, &probe.live, file);
         }
-        if let Some(mut w) = self.watch.take() {
+        if let Some(mut w) = self.watch.take_if(|w| probe.watched == Some(w.key())) {
             match judge(&mut w, &probe, at) {
                 Verdict::Waiting => self.watch = Some(w),
                 Verdict::Accepted | Verdict::GaveUp => {}
@@ -407,7 +416,10 @@ impl State {
             if let Some(a) = next.iter_mut().find(|a| &a.id == id)
                 && !(only_unsynced && a.last_synced_at.is_some())
             {
-                sync::apply(a, s);
+                // A sync that landed while this ran is newer.
+                if a.last_synced_at.is_none_or(|at| at <= s.fetched_at) {
+                    sync::apply(a, s);
+                }
                 if !updated.contains(id) {
                     updated.push(id.clone());
                 }
@@ -503,6 +515,7 @@ mod tests {
             },
             file: file.map(|(has_session, fingerprint)| FileState { has_session, fingerprint, matches: has_session }),
             sign_in: None,
+            watched: None,
         }
     }
 

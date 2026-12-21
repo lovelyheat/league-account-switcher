@@ -95,7 +95,7 @@ Choose **Settings → About & updates → Check for updates**. That is the only 
 <details>
 <summary><b>Where do my sign-ins live?</b></summary>
 
-Riot Client keeps its sign-in in `%LOCALAPPDATA%\Riot Games\Riot Client\Data\RiotGamesPrivateSettings.yaml`. The switcher saves a copy per account, encrypted with Windows DPAPI for your Windows user, in `%APPDATA%\LeagueAccountSwitcher\sessions\`. Your accounts and settings sit beside it. The optional API key is kept in Windows Credential Manager. Nothing leaves your PC, and no password is ever stored.
+Riot Client keeps its sign-in in `%LOCALAPPDATA%\Riot Games\Riot Client\Data\RiotGamesPrivateSettings.yaml`. The switcher saves a copy per account, encrypted with Windows DPAPI for your Windows user, in `%APPDATA%\LeagueAccountSwitcher\sessions\`. Your accounts and settings sit beside it. The optional API key is kept in Windows Credential Manager. Sign-ins never leave your PC, and no password is ever stored. The API key is sent only to Riot's own API, when you refresh all accounts.
 
 </details>
 

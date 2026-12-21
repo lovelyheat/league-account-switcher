@@ -253,7 +253,7 @@ impl Riot<'_> {
         if let Some(out) = outgoing {
             let fits = match self.expected(out) {
                 Some(e) => same_puuid(live.puuid.as_deref(), &e),
-                None => !changed,
+                None => false,
             };
             if fits && self.back_up(out, session)? {
                 return Ok((true, None));
@@ -360,11 +360,20 @@ impl Riot<'_> {
         let client = self.find_client(client_override)?;
         self.ensure_match_can_close(consent)?;
 
-        let expected = saved.info().puuid.or_else(|| target.puuid.clone().filter(|p| is_guid(p)));
+        let on_record = target.puuid.clone().filter(|p| is_guid(p));
+        let expected = match (saved.info().puuid, on_record) {
+            (Some(s), Some(r)) if !same_puuid(Some(&s), &r) => {
+                return Err(Stop::Failed(format!(
+                    "The saved sign-in for {name} belongs to another account. Sign in to {name} again to replace it."
+                )));
+            }
+            (s, r) => s.or(r),
+        };
         let restarting = current.is_some_and(|c| same_id(c, &target.id));
         let outgoing = if restarting { None } else { current };
 
-        if !consent.restart && PROCESSES.iter().any(|p| Self::is_running(&self.running().unwrap_or_default(), p)) {
+        let running = if consent.restart { Vec::new() } else { self.running()? };
+        if PROCESSES.iter().any(|p| Self::is_running(&running, p)) {
             let live = self.read(false)?.map(|s| s.info()).unwrap_or_default();
             if live.has_session && expected.as_deref().is_some_and(|e| same_puuid(live.puuid.as_deref(), e)) {
                 return Err(Stop::Ask(Ask::Restart));
@@ -430,20 +439,21 @@ impl System {
         }
     }
 
-    fn tool(&self, exe: &str) -> std::process::Command {
+    /// `None` when Windows won't say which session this is: without that filter the command would
+    /// reach other signed-in users' programs.
+    fn tool(&self, exe: &str) -> Option<std::process::Command> {
+        let session = self.session?;
         let root = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
         let mut cmd = rune::process::command(root.join("System32").join(exe));
-        if let Some(id) = self.session {
-            cmd.args(["/FI", &format!("SESSION eq {id}")]);
-        }
-        cmd
+        cmd.args(["/FI", &format!("SESSION eq {session}")]);
+        Some(cmd)
     }
 
     fn taskkill(&self, names: &[&str], force: bool) -> bool {
         if names.is_empty() {
             return false;
         }
-        let mut cmd = self.tool("taskkill.exe");
+        let Some(mut cmd) = self.tool("taskkill.exe") else { return false };
         if force {
             cmd.arg("/F");
         }
@@ -458,6 +468,7 @@ impl Host for System {
     fn running(&self) -> Result<Vec<String>, String> {
         let out = self
             .tool("tasklist.exe")
+            .ok_or("Windows didn't say which session this app runs in.")?
             .args(["/FO", "CSV", "/NH"])
             .output()
             .map_err(|e| format!("Couldn't list running programs: {e}."))?;

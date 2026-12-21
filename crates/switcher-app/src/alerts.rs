@@ -8,7 +8,7 @@ use switcher_core::reminder::REMINDER_TITLE;
 
 use crate::data::prefs::APP_ID;
 
-pub const APP_NAME: &str = "League Account Switcher (Rune prototype)";
+pub const APP_NAME: &str = "League Account Switcher";
 const GROUP: &str = "decay-alerts";
 /// How often an open window looks for accounts about to decay while alerts are on.
 pub const CHECK_EVERY: Duration = Duration::from_secs(60 * 60);
