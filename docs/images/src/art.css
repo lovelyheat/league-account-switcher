@@ -1,0 +1,15 @@
+@font-face { font-family: "DM Sans"; src: url("../../../crates/switcher-app/assets/fonts/DMSans-Variable.ttf"); font-weight: 100 1000; }
+* { box-sizing: border-box; margin: 0; }
+html, body { background: transparent; }
+body { width: 1200px; font-family: "DM Sans", sans-serif; color: #f7e9dc; -webkit-font-smoothing: antialiased; }
+.panel { position: relative; width: 1200px; height: 100vh; border-radius: 28px; overflow: hidden; padding: 56px;
+  background: radial-gradient(900px 520px at 82% 40%, #6b2f3a 0%, #45202f 42%, transparent 75%), linear-gradient(110deg, #14121b 0%, #261a28 55%, #33202b 100%); }
+.panel::before { content: ""; position: absolute; inset: 0; opacity: .55;
+  background-image: radial-gradient(1.4px 1.4px at 8% 22%, #f3c9a5, transparent), radial-gradient(1.2px 1.2px at 21% 71%, #f3c9a5, transparent), radial-gradient(1.6px 1.6px at 34% 12%, #f3c9a5, transparent), radial-gradient(1.2px 1.2px at 47% 84%, #f3c9a5, transparent), radial-gradient(1.4px 1.4px at 58% 9%, #f3c9a5, transparent), radial-gradient(1.2px 1.2px at 71% 90%, #f3c9a5, transparent), radial-gradient(1.6px 1.6px at 88% 14%, #f3c9a5, transparent), radial-gradient(1.2px 1.2px at 95% 66%, #f3c9a5, transparent), radial-gradient(1.2px 1.2px at 4% 88%, #f3c9a5, transparent); }
+.panel > * { position: relative; }
+h1 { font: 400 52px/1.12 Georgia, serif; letter-spacing: -.5px; color: #fdf3e7; }
+h1 em { color: #ffb796; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.card { background: rgba(20, 17, 26, .72); border: 1px solid rgba(255, 183, 150, .22); border-radius: 22px; padding: 28px; }
+.card h2 { font: 400 31px/1.2 Georgia, serif; color: #fdf3e7; margin-bottom: 8px; }
+.card p { font-size: 21px; line-height: 1.42; color: #d9c5bc; }

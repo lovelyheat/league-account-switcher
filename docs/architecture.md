@@ -24,7 +24,7 @@ crates/
       ui/                     theme, type, icons, flags and shared controls
       riot/                   Riot Client switching, the local client APIs, TLS, Riot API, icons
       data/                   profiles, encrypted sign-ins, preferences, the API key
-docs/                         this file and the README images
+docs/                         this file, privacy details, building, and the README images
 ```
 
 | Crate | Contents |
@@ -173,7 +173,7 @@ target/debug/league-switcher --snap clients.png --scene settings-clients --settl
 
 `--theme dark` or `--theme light` sets the system appearance the scene sees.
 
-The scenes are `default` (the demo list), `empty`, `profiles` (three fictional saved profiles), `add-account`, `add-waiting`, `add-existing`, `remove-confirm`, `load-error`, `switch-launching`, `switch-signin`, `switch-open`, `switch-match`, `switch-wrong`, `switch-failed`, `selected`, `rank`, `search`, `region`, `hidden-selection`, `no-matches`, `long-names`, `colored-ranks`, `settings` (Appearance), `settings-clients`, `settings-alerts`, `settings-api`, `settings-about` and `settings-errors`. Headless runs use in-memory settings, profiles and credentials. They never touch the network or Windows notifications, never list processes, and never start Riot Client. Tests do the same, with a fake launcher that records starts and temporary `accounts.json` files.
+The scenes are `default` (the demo list), `readme` (the README screenshot), `empty`, `profiles` (three fictional saved profiles), `add-account`, `add-waiting`, `add-existing`, `remove-confirm`, `load-error`, `switch-launching`, `switch-signin`, `switch-open`, `switch-match`, `switch-wrong`, `switch-failed`, `selected`, `rank`, `search`, `region`, `hidden-selection`, `no-matches`, `long-names`, `colored-ranks`, `settings` (Appearance), `settings-clients`, `settings-alerts`, `settings-api`, `settings-about` and `settings-errors`. Headless runs use in-memory settings, profiles and credentials. They never touch the network or Windows notifications, never list processes, and never start Riot Client. Tests do the same, with a fake launcher that records starts and temporary `accounts.json` files.
 
 ## Bumping Rune
 

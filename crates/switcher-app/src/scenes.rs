@@ -47,6 +47,18 @@ pub(crate) fn sample_profiles(s: &mut State) {
     }
 }
 
+/// The README's screenshot: the fictional accounts as they look once each has a saved sign-in.
+fn readme(s: &mut State) {
+    s.load_demo();
+    s.accounts_are_demo = false;
+    s.prefs.values.colored_rank_text = true;
+    for a in &mut s.accounts {
+        a.last_synced_at = a.last_synced_at.or(a.last_switched_at);
+        let sign_in = switcher_core::session::Secret::new(b"fictional".to_vec());
+        s.sessions.save(&a.id, &sign_in).ok();
+    }
+}
+
 /// The add panel over a fictional sign-in: found when `signed_in`, already saved when `known`.
 pub(crate) fn add_scene(s: &mut State, name: &str, signed_in: bool, known: bool) {
     const PUUID: &str = "5f306839-d26c-5fbd-b1c9-a8a85e9b8101";
@@ -79,6 +91,7 @@ pub(crate) type Scene = (&'static str, fn(&mut State));
 
 pub(crate) const SCENES: &[Scene] = &[
     ("default", State::load_demo),
+    ("readme", readme),
     ("empty", |_| {}),
     ("profiles", sample_profiles),
     ("add-account", |s| add_scene(s, "Velvet Hour", true, false)),
