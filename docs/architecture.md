@@ -165,14 +165,14 @@ target/debug/league-switcher --list-scenes
 target/debug/league-switcher --snap out.png --scene rank --settle
 target/debug/league-switcher --snap empty.png --scene empty --settle
 target/debug/league-switcher --snap switch.png --scene switch-signin --settle --theme light
-target/debug/league-switcher --snap narrow.png --scene switch-open --settle --size 420x400
+target/debug/league-switcher --snap narrow.png --scene switch-long --settle --size 420x400
 target/debug/league-switcher --snap light.png --scene long-names --settle --theme light
-target/debug/league-switcher --snap clients.png --scene settings-clients --settle --size 420x400
+target/debug/league-switcher --snap advanced.png --scene advanced --settle --size 420x400
 ```
 
 `--theme dark` or `--theme light` sets the system appearance the scene sees.
 
-The scenes are `default` (the demo list), `readme` (the README screenshot), `empty`, `profiles` (three fictional saved profiles), `add-account`, `add-waiting`, `add-existing`, `remove-confirm`, `load-error`, `switch-launching`, `switch-signin`, `switch-open`, `switch-match`, `switch-wrong`, `switch-failed`, `selected`, `rank`, `search`, `region`, `hidden-selection`, `no-matches`, `long-names`, `colored-ranks`, `settings` (Appearance), `settings-clients`, `settings-alerts`, `settings-api`, `settings-about` and `settings-errors`. Headless runs use in-memory settings, profiles and credentials. They never touch the network or Windows notifications, never list processes, and never start Riot Client. Tests do the same, with a fake launcher that records starts and temporary `accounts.json` files.
+The scenes are `default` (the demo list), `readme` (the README screenshot), `empty`, `profiles` (three fictional saved profiles), `add-unavailable`, `add-looking`, `add-idle`, `add-unnamed`, `add-unsaved`, `add-working`, `add-failed`, `add-match`, `add-replace`, `add-restart`, `add-saving`, `add-account`, `add-waiting`, `add-existing`, `remove-confirm`, `rename`, `load-error`, `switch-preparing`, `switch-long`, `switch-working`, `switch-signin`, `switch-unsaved`, `switch-match`, `switch-wrong`, `switch-failed`, `selected`, `rank`, `search`, `region`, `hidden-selection`, `no-matches`, `long-names`, `colored-ranks`, `record` (wins and losses on), `settings` (the quick menu), `settings-errors`, `advanced`, `advanced-filled` and `advanced-errors`. Headless runs use in-memory settings, profiles and credentials. They never touch the network or Windows notifications, never list processes, and never start Riot Client. Tests do the same, with a fake launcher that records starts and temporary `accounts.json` files.
 
 ## Bumping Rune
 

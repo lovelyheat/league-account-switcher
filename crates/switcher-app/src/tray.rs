@@ -9,7 +9,7 @@ use switcher_core::{AccountId, profile};
 use crate::alerts::APP_NAME;
 use crate::data::prefs::APP_ID;
 use crate::switching::ListNotice;
-use crate::{ICON_PNG, Page, State};
+use crate::{ICON_PNG, State};
 
 /// What Windows passes when it starts the app at sign-in: show the tray icon and no window.
 pub const START_ARG: &str = "--tray";
@@ -205,14 +205,14 @@ impl State {
             let id = AccountId(account.into());
             // The menu may be older than the list.
             if self.account(&id).is_some() {
-                self.page = Page::Accounts;
+                self.show_accounts();
                 self.start_switch(&id, tx);
             }
         }
     }
 
     fn say_wait(&mut self) {
-        self.page = Page::Accounts;
+        self.show_accounts();
         self.notice = Some(ListNotice::Failed("Wait for the sign-in change to finish before closing.".into()));
     }
 
@@ -226,6 +226,9 @@ impl State {
             && let Some(shell) = &self.shell
         {
             shell.hide();
+            if self.menu_open {
+                self.close_menu(tx, false);
+            }
             return CloseResponse::Defer;
         }
         // The tray keeps the app alive without a window, so closing has to end it.

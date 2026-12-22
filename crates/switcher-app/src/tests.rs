@@ -495,6 +495,22 @@ fn a_picked_folder_is_checked_and_saved_at_once() {
     settle(&mut rt);
     assert_eq!(rt.state.league_notice, Some(Notice::Saved));
     assert_eq!(rt.state.prefs.values.league_client_path.as_deref(), dir.to_str());
+
+    tap(&mut rt, "league-path/clear");
+    for reopened in [false, true] {
+        tap(&mut rt, "league-path/choose");
+        rt.update(|s, _| s.show_accounts());
+        settle(&mut rt);
+        if reopened {
+            open_advanced(&mut rt);
+        }
+        rt.resolve_file_dialog(Some(dir.clone())).unwrap();
+        settle(&mut rt);
+        assert_eq!(rt.state.prefs.values.league_client_path, None, "the page it was picked for is gone");
+        if !reopened {
+            open_advanced(&mut rt);
+        }
+    }
     std::fs::remove_dir_all(&dir).ok();
 }
 
@@ -1515,7 +1531,9 @@ mod switching {
         shown.sort();
         assert_eq!(shown, [("Main (EUW)".into(), false), ("Quiet Ember#MID (KR)".into(), false)]);
 
+        open_menu(&mut rt);
         rt.update(|s, tx| s.tray_picked(&format!("switch/{id}"), tx));
+        assert!(!rt.state.menu_open, "nothing covers the switch prompt");
         assert_eq!(*desk.calls.lock().unwrap(), ["open"], "the window opens in case there's a question");
         land(&mut rt);
         run_poll(&mut rt);
@@ -1533,7 +1551,9 @@ mod switching {
         assert_eq!(close(&mut rt), CloseResponse::Close);
         assert!(desk.calls.lock().unwrap().is_empty());
         rt.update(|s, _| s.prefs.values.keep_in_tray = true);
+        open_menu(&mut rt);
         assert_eq!(close(&mut rt), CloseResponse::Defer);
+        assert!(!rt.state.menu_open);
         assert_eq!(*desk.calls.lock().unwrap(), ["hide"]);
         rt.update(|s, _| s.shell = None);
         assert_eq!(close(&mut rt), CloseResponse::Close, "no tray icon, no way back to a hidden window");

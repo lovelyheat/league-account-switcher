@@ -19,7 +19,7 @@ use crate::ui::glyphs;
 use crate::ui::theme::Theme;
 use crate::ui::typeface::{BODY, CAPTION, DISPLAY, LABEL, SMALL};
 use crate::updates;
-use crate::{Notice, State};
+use crate::{Notice, Page, State};
 
 pub const GEAR: &str = "open-settings";
 pub const SCROLL: &str = "advanced-scroll";
@@ -268,7 +268,7 @@ fn path_field(s: &State, client: Client, t: &Theme) -> El {
     let input = controls::field(text_input(edit, BODY), t)
         .key(key)
         .label(label)
-        .placeholder("Found automatically", t.text_dim)
+        .placeholder("Automatic", t.text_dim)
         .grow(1.0)
         .flex_basis(220.0)
         .min_w(0.0)
@@ -408,7 +408,8 @@ impl State {
 
     pub fn open_advanced(&mut self, focus: &str, tx: &mut Tx) {
         self.menu_open = false;
-        self.page = crate::Page::Advanced;
+        self.page = Page::Advanced;
+        self.advanced_visit += 1;
         tx.focus(focus, false);
     }
 
@@ -428,13 +429,20 @@ impl State {
             add_to_recent: false,
             ..FileDialogOptions::default()
         };
-        let land = move |s: &mut State, picked: rune::FileDialogResult, _: &mut Tx| match picked {
-            Ok(Some(path)) => {
-                s.set_path_text(client, &path.to_string_lossy());
-                s.save_path(client);
+        let visit = self.advanced_visit;
+        let land = move |s: &mut State, picked: rune::FileDialogResult, _: &mut Tx| {
+            // A switch from the tray can leave the page while the picker is open.
+            if s.page != Page::Advanced || s.advanced_visit != visit {
+                return;
             }
-            Ok(None) => {}
-            Err(e) => s.path_notice(client, Notice::Error(format!("Couldn't open the file picker: {e}"))),
+            match picked {
+                Ok(Some(path)) => {
+                    s.set_path_text(client, &path.to_string_lossy());
+                    s.save_path(client);
+                }
+                Ok(None) => {}
+                Err(e) => s.path_notice(client, Notice::Error(format!("Couldn't open the file picker: {e}"))),
+            }
         };
         match client {
             Client::Riot => {

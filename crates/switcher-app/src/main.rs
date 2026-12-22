@@ -192,6 +192,8 @@ struct State {
     busy_with: Option<AccountId>,
     switch_error: Option<String>,
     menu_open: bool,
+    /// Counts openings of Advanced, so a file picked for an earlier one is ignored.
+    advanced_visit: u32,
     prefs: PrefStore,
     save_error: Option<String>,
     riot_path: TextEdit,
@@ -271,6 +273,7 @@ impl State {
             busy_with: None,
             switch_error: None,
             menu_open: false,
+            advanced_visit: 0,
             riot_path: path(&values.riot_client_path),
             league_path: path(&values.league_client_path),
             prefs: services.prefs,
@@ -463,8 +466,13 @@ impl State {
     /// Back to the list as it was left, with focus on the button that opened settings. `ring`
     /// shows the focus ring, for a return by keyboard.
     fn close_settings(&mut self, tx: &mut Tx, ring: bool) {
-        self.page = Page::Accounts;
+        self.show_accounts();
         tx.focus(settings::GEAR, ring);
+    }
+
+    fn show_accounts(&mut self) {
+        self.menu_open = false;
+        self.page = Page::Accounts;
     }
 }
 
