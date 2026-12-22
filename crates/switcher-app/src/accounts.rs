@@ -2,8 +2,15 @@
 
 use super::*;
 
+const RANK_W: f32 = 220.0;
+
+/// The rank column on a wide card, with room for wins and losses beside the decay badge.
+fn rank_width(s: &State) -> f32 {
+    if s.prefs.values.show_record { 264.0 } else { RANK_W }
+}
+
 pub(crate) fn accounts_page(s: &State, t: &Theme, today: Day, now: i64, (width, height): (f32, f32)) -> El {
-    let narrow = width < NARROW_W;
+    let narrow = width < NARROW_W + rank_width(s) - RANK_W;
     let switching = s.switcher.flow().is_some();
     let compact = height < COMPACT_H || (narrow && switching) || s.notice.is_some() || s.load_error.is_some();
     let shown = list::apply(&s.accounts, &s.query());
@@ -267,8 +274,7 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
     }
     let ranked = row().gap(10.0).items_center().child(emblem).child(standing);
     // A fixed column lines ranks up across wide cards; it never truncates a rank.
-    let ranked =
-        if narrow { ranked.grow(1.0).shrink().min_w(0.0) } else { ranked.w(if show_record { 264.0 } else { 220.0 }) };
+    let ranked = if narrow { ranked.grow(1.0).shrink().min_w(0.0) } else { ranked.w(rank_width(s)) };
 
     let switch_label = match (target, restorable) {
         (true, _) => "Switching…",

@@ -359,6 +359,8 @@ const WINDOW_SIZES: &[(f32, f32)] = &[
     (683., 384.),
     (699., 559.),
     (700., 560.),
+    (743., 560.),
+    (744., 560.),
     (860., 660.),
     (911., 512.),
     (1024., 768.),
@@ -379,8 +381,9 @@ fn cards_keep_region_and_record_and_stay_inside_themselves_at_every_width() {
     let apart = |a: [f32; 4], b: [f32; 4]| {
         a[0] + a[2] <= b[0] + 0.5 || b[0] + b[2] <= a[0] + 0.5 || a[1] + a[3] <= b[1] + 0.5 || b[1] + b[3] <= a[1] + 0.5
     };
-    for &(width, height) in WINDOW_SIZES {
+    for (&(width, height), show_record) in WINDOW_SIZES.iter().flat_map(|size| [(size, false), (size, true)]) {
         let mut state = offline();
+        state.prefs.values.show_record = show_record;
         // The longest Riot ID under a nickname: only the Riot ID may give way.
         state.accounts[0].game_name = "Wwwwwwwwwwwwwwww".into();
         state.accounts[0].tag_line = "WWWWW".into();
@@ -392,7 +395,7 @@ fn cards_keep_region_and_record_and_stay_inside_themselves_at_every_width() {
             let card = els.iter().find(|e| e.path.ends_with(&path)).unwrap();
             let inside: Vec<_> = els.iter().filter(|e| e.path.starts_with(&format!("{}/", card.path))).collect();
             let keyed = |k: &str| inside.iter().find(|e| e.key.as_deref() == Some(k)).copied();
-            let at = format!("{} at {width}", a.riot_id());
+            let at = format!("{} at {width}, record {show_record}", a.riot_id());
             for e in inside.iter().filter(|e| e.rect[2] > 0.0 && e.rect[3] > 0.0) {
                 assert!(within(e.rect, card.rect), "{} escapes {at}", e.path);
             }
@@ -407,6 +410,9 @@ fn cards_keep_region_and_record_and_stay_inside_themselves_at_every_width() {
                 }
                 assert!(apart(keyed(action).unwrap().rect, rank.rect), "{action} overlaps the rank {at}");
             }
+            let right = |r: [f32; 4]| r[0] + r[2];
+            let actions_end = actions.iter().map(|k| right(keyed(k).unwrap().rect)).fold(0.0, f32::max);
+            assert!(right(card.rect) - actions_end < 20.0, "the buttons float away from the edge {at}");
             let spoken = rank.accessible_name.clone().unwrap_or_default();
             assert!(spoken.starts_with("Solo/Duo: ") && spoken.contains(&a.record_text()), "{spoken}");
             let name = card.accessible_name.clone().unwrap_or_default();
