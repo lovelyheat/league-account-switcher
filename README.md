@@ -1,104 +1,105 @@
-<div align="center">
+# League Account Switcher
 
-<img src="docs/images/hero.png" width="100%" alt="League Account Switcher. Your accounts, one click apart.">
+**Switch between your League of Legends accounts with one click.** Got a main, a smurf and a duo account? Sign in to each one once, and stop typing passwords every time you change.
 
-<br><br>
+<p align="center">
+  <a href="https://github.com/lovelyheat/league-account-switcher/releases/latest/download/LeagueAccountSwitcher-win-x64.zip"><img src="docs/images/download.png" width="300" alt="Download for Windows"></a>
+  <br>
+  Free. For Windows 10 and 11 (64-bit).
+</p>
 
-### Got more than one League account?
-
-Sign in to each one once. After that, switching takes one click.<br>
-No more typing passwords. No more digging for codes.
-
-<br>
-
-<a href="https://github.com/lovelyheat/league-account-switcher/releases/latest/download/LeagueAccountSwitcher-win-x64.zip"><img src="docs/images/download.png" width="290" alt="Download for Windows"></a>
-
-<sub>Free · Windows 10 and 11</sub>
-
-<br>
-
-<img src="docs/images/app.png" width="100%" alt="The app: a list of League accounts with their region, level and rank, and a Switch button beside each one.">
-
-</div>
-
-<br>
-
-## How it works
-
-<img src="docs/images/steps.png" width="100%" alt="1. Sign in with Riot Client and tick Stay signed in. 2. Click Save account when your account shows up. 3. Click Switch next to any account.">
-
-<br>
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/images/app-phone.png">
+  <img src="docs/images/app.png" width="100%" alt="The app: a list of League accounts, some with nicknames like Main and Smurf. Each shows its region, level, rank, days until rank decay and a Switch button.">
+</picture>
 
 ## Get started
 
-**1. Download the app.** Click the button above, then open the ZIP file and drag the folder's contents somewhere you'll find them, like a new folder on your desktop.
+### 1. Download and open
 
-**2. Open it.** Double-click **LeagueAccountSwitcher**.
+1. Click **Download for Windows** above.
+2. Find the file in your Downloads folder. Right-click it and choose **Extract All**.
+3. Open the new folder and double-click **LeagueAccountSwitcher**.
 
 > [!NOTE]
-> Windows may say **"Windows protected your PC"**. It shows this for small apps it hasn't seen much. If you downloaded the app from this page, click **More info**, then **Run anyway**.
+> Windows may show a box saying **"Windows protected your PC"**. It does this for apps it doesn't know well. If you downloaded the app from this page, click **More info**, then **Run anyway**.
 
-**3. Add your first account.** Click **Add account** and sign in to Riot Client with **Stay signed in** ticked. When your account shows up, click **Save account**.
+### 2. Add your accounts
 
-**4. Add the rest.** Click **Add account** again, then **Sign in to another account**. Do this once for each account.
+1. In the app, click **Add account**.
+2. Sign in to Riot Client like you always do, and tick **Stay signed in**.
+3. When your account shows up in the app, click **Save account**.
 
-That's it. Click **Switch** whenever you want to change accounts.
+<p align="center">
+  <img src="docs/images/add.png" width="400" alt="The Add account box in the app. It has found an account on EUW, offers an optional nickname and has a Save account button.">
+</p>
+
+For your next account, click **Add account** again, then **Sign in to another account**. Do this once for each one.
 
 > [!IMPORTANT]
-> **Don't click "Sign out" in Riot Client.** That cancels the saved sign-in, and you'd have to sign in to that account again. Just switch from this app.
+> **Don't click "Sign out" in Riot Client.** That cancels the saved sign-in, and you'd have to sign in to that account again. To change accounts, use this app.
 
-<br>
+### 3. Click Switch
 
-## Never lose LP by surprise
+Click **Switch** next to the account you want. The app closes Riot Client and League, then opens them again on that account.
 
-<img src="docs/images/decay-reminder.png" width="100%" alt="A Windows notification: Ember may lose LP tomorrow, and one more account is at risk.">
+<p align="center">
+  <img src="docs/images/switch.png" width="400" alt="One account in the list, nicknamed Smurf, with its rank, a pencil button and a Switch button.">
+</p>
 
-Diamond and above lose LP if you don't play. The app shows how many days each account has left, and it can remind you before time runs out.
+Want names like **Main** or **Smurf**? Click the **pencil** on an account. You can change the nickname any time.
 
-| You see | It means |
+If you're in a match, the app asks first, because switching closes the game.
+
+## Don't lose LP to decay
+
+If you're Diamond or higher and stop playing ranked, you start losing LP. Each account shows a small badge, so you can see which one needs a game.
+
+| Badge | What it means |
 | :-- | :-- |
-| 🟢 &nbsp; **Decay 12d** | You're fine. 12 days left. |
-| 🟠 &nbsp; **Decay 2d** | Play soon. |
-| 🔴 &nbsp; **Decay today** | Play today. |
-| ⚪ &nbsp; **Recheck** | Open League on that account to update the number. |
+| <img src="docs/images/decay-ok.png" width="124" alt="Green badge: Decay 12d"> | You have time. In this example, 12 days. |
+| <img src="docs/images/decay-soon.png" width="124" alt="Yellow badge: Decay 2d"> | 2 days left. Play soon. |
+| <img src="docs/images/decay-today.png" width="124" alt="Red badge: Decay today"> | Play today. A red badge also shows with 1 day left. |
+| <img src="docs/images/decay-recheck.png" width="124" alt="Yellow badge: Recheck"> | The date has passed. Check this account in League. |
+| <img src="docs/images/decay-unknown.png" width="124" alt="Grey badge: Decay, with no number"> | The app doesn't know the number of days yet. |
 
-Want reminders? Turn them on in **Settings → Decay alerts**.
+The number is an estimate from the last time the app saw that account. To update it, switch to the account and open League while the app is running.
 
-<br>
+**Want a reminder?** In Settings, turn on **Solo/Duo decay reminders**. Windows then shows a silent notification when an account has 2 days or less, at most once a day. The app has to be running.
 
-## Always one click away
+## Switch from next to the clock
 
-<img src="docs/images/tray.png" width="100%" alt="Right-click the lotus icon beside the clock and pick an account to switch to it.">
+While the app is running, its icon sits by the Windows clock. Right-click it and pick an account. If you can't see the icon, click the **^** arrow there.
 
-The lotus sits next to your clock while the app is running. In **Settings → Riot Client & League** you can keep it there when you close the window, and have it start with Windows.
+<p align="center">
+  <img src="docs/images/tray.png" width="400" alt="A menu opened from the icon next to the Windows clock. It lists Open, five accounts with their region and rank, and Exit. The current account is ticked.">
+</p>
 
-<br>
+In Settings you can also:
+
+- Turn on **Keep running when closed**, so closing the window doesn't quit the app.
+- Turn on **Start with Windows**, so it's ready when you turn on your PC.
+- Turn on **Show wins and losses**, to see your Solo/Duo record under each rank.
 
 ## Is it safe?
 
-<img src="docs/images/privacy.png" width="100%" alt="No passwords: this app never sees yours. Kept on your PC: saved sign-ins are encrypted and never leave your computer. Easy to remove: click the trash icon to delete one.">
+- **The app never sees your password.** You type it into Riot Client, as always.
+- **Your saved sign-ins stay on your PC.** They are encrypted for your Windows account.
+- **Anyone using your Windows account can switch to your accounts.** Don't add accounts on a shared or public PC.
+- **A virus on your PC could still get at them.** The encryption can't stop a harmful program that runs as you.
+- **Riot hasn't approved this app.** Nobody can promise you won't get banned.
 
-One thing to know: **anyone who can use your Windows account can open the app and switch to your accounts.** Don't add accounts on a shared or public PC.
+Here is what it does: it closes Riot Client and League, puts your saved sign-in back and opens them again. While they're open, it asks them who is signed in, plus that account's level and rank. It doesn't change the game, play for you or show you anything during a match.
 
-<sub>Want every detail? Read [exactly what the app stores and sends](docs/privacy.md).</sub>
-
-<br>
+[Read exactly what the app stores and sends](docs/privacy.md).
 
 ## Questions
-
-<details>
-<summary><b>Can I get banned for using this?</b></summary>
-<br>
-
-Riot hasn't approved this app, so nobody can promise you that. What we can tell you is what it does: it closes Riot Client, puts back your own saved sign-in and opens Riot Client again. It doesn't change the game, play for you or show you anything during a match.
-
-</details>
 
 <details>
 <summary><b>It's asking me to sign in again. Why?</b></summary>
 <br>
 
-Riot ends saved sign-ins from time to time, and signing out or changing your password can end them too. Click **Sign in again** on that account, sign in with **Stay signed in** ticked, and it's saved again.
+Riot no longer accepts the saved sign-in. That happens if you clicked "Sign out", and sometimes it just runs out. Click **Sign in** on that account and sign in with **Stay signed in** ticked. When you see Riot Client's home screen, go back to the app and click the **Yes, signed in as** button.
 
 </details>
 
@@ -114,7 +115,7 @@ Wait until you see Riot Client's home screen. If it still doesn't show up, **Sta
 <summary><b>My rank is missing or old.</b></summary>
 <br>
 
-Switch to that account and open League. Your rank updates by itself once the client has loaded.
+Switch to that account and open League. The rank updates by itself while the app and League are both open.
 
 </details>
 
@@ -122,7 +123,7 @@ Switch to that account and open League. Your rank updates by itself once the cli
 <summary><b>Can I switch while I'm in a game?</b></summary>
 <br>
 
-Switching closes League, so it counts as leaving the match. The app always asks you first.
+Yes, but it closes the game, which counts as leaving the match. The app always asks you first.
 
 </details>
 
@@ -130,7 +131,7 @@ Switching closes League, so it counts as leaving the match. The app always asks 
 <summary><b>I used the older version. Do I have to start over?</b></summary>
 <br>
 
-No. When you open the new app for the first time, click **Import from the Windows app** before you add anything. Your accounts come with you.
+No. When you first open the new app, click **Import from the Windows app** before you add any accounts.
 
 </details>
 
@@ -138,36 +139,29 @@ No. When you open the new app for the first time, click **Import from the Window
 <summary><b>I got a new PC. Can I move my accounts?</b></summary>
 <br>
 
-No, saved sign-ins only work on the PC they were made on. That's what keeps them useless to anyone who copies the files. Sign in once on the new PC and you're set.
+No. Saved sign-ins only work on the PC where you made them. Add your accounts again on the new one.
 
 </details>
 
-<details>
-<summary><b>How do I update?</b></summary>
-<br>
+## Update or remove
 
-Go to **Settings → About & updates** and click **Check for updates**. If there's a new version, download it and use it instead of the old one. Your accounts stay.
+**To update:** in Settings, click **Check for updates**. If there's a new version, download and unzip it. Right-click the app's icon by the clock, click **Exit**, then open the new one. Your accounts stay.
 
-</details>
+**To remove:**
 
-<details>
-<summary><b>How do I remove it?</b></summary>
-<br>
+1. Click the **trash** button on each account. This deletes its saved sign-in.
+2. In Settings, turn off **Start with Windows** if you turned it on.
+3. Right-click the icon by the clock and click **Exit**.
+4. Delete the app's folder.
 
-Click the trash icon on each account to delete its saved sign-in. If you turned on **Start with Windows**, turn it off. Then right-click the lotus, click **Exit** and delete the app's folder. Your Riot accounts aren't affected.
+Your Riot accounts aren't affected. To clear every last file, see [delete saved data](docs/privacy.md#delete-saved-data).
 
-</details>
+## Something not working?
 
-<br>
+[Report it here](https://github.com/lovelyheat/league-account-switcher/issues). Say what you clicked and what happened. You need a free GitHub account.
 
-<div align="center">
+---
 
-**Something not working?** [Tell us here](https://github.com/lovelyheat/league-account-switcher/issues) and say what you clicked and what happened.
-
-<sub>For developers: [build it yourself](docs/building.md) · [how the code works](docs/architecture.md)</sub>
-
-</div>
-
-<br>
+For developers: [build it yourself](docs/building.md) and [how the code works](docs/architecture.md).
 
 <sub>League Account Switcher isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, League of Legends and the ranked emblems are trademarks or registered trademarks of Riot Games, Inc.</sub>

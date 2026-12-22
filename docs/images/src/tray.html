@@ -1,12 +1,49 @@
-<!doctype html><link rel="stylesheet" href="art.css">
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="art.css">
 <style>
-.panel { height: 430px; padding: 0; } .words { position: absolute; left: 60px; top: 104px; width: 470px; } .words p { font-size: 23px; line-height: 1.45; color: #d9c5bc; margin-top: 18px; }
-.menu { position: absolute; right: 96px; bottom: 76px; width: 430px; background: #2b2b2d; border: 1px solid #ffffff26; border-radius: 12px; padding: 7px; font: 19px "Segoe UI", sans-serif; color: #fff; box-shadow: 0 20px 60px #000a; }
-.menu div { padding: 8px 14px 9px 46px; border-radius: 7px; position: relative; } .menu .on { background: #ffffff1c; } .menu .cur::before { content: "✓"; position: absolute; left: 18px; }
-.menu hr { border: 0; border-top: 1px solid #ffffff22; margin: 5px 0; }
-.bar { position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: #17151ce6; border-top: 1px solid #ffffff14; } .bar span { position: absolute; right: 150px; top: 9px; width: 42px; height: 42px; border-radius: 8px; background: #ffffff1c; display: grid; place-items: center; } .bar img { width: 26px; border-radius: 6px; }
-.bar b { position: absolute; right: 40px; top: 18px; font: 17px "Segoe UI", sans-serif; }
+  /* A drawing of the tray menu. The labels match crates/switcher-app/src/tray.rs. */
+  .desk {
+    width: 400px; height: 340px; position: relative; overflow: hidden;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .menu {
+    position: absolute; right: 56px; bottom: 58px; width: 304px; padding: 5px 0;
+    background: var(--field); border: 1px solid var(--line); border-radius: 9px;
+  }
+  .item { height: 34px; display: flex; align-items: center; padding-left: 36px; position: relative; white-space: nowrap; }
+  .item.hover { background: #36383c; }
+  .item svg { position: absolute; left: 12px; }
+  hr { border: 0; border-top: 1px solid #3a3c40; margin: 5px 0; }
+  .taskbar {
+    position: absolute; inset: auto 0 0 0; height: 50px; display: flex; align-items: center;
+    justify-content: flex-end; gap: 14px; padding-right: 16px;
+    background: var(--titlebar); border-top: 1px solid var(--line);
+    font-size: 13px; text-align: right;
+  }
+  .taskbar svg { color: var(--text); }
+  .tray { width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center; background: var(--field); }
 </style>
-<div class="panel"><div class="words"><h1>Switch from <br><em>your taskbar.</em></h1><p>Right-click the lotus and pick an account. The app opens and does the rest.</p></div>
-<div class="menu"><div>Open</div><hr><div class="cur">Lotus Drift#BLOOM (EUW), Master</div><div class="on">Quiet Ember#MID (EUNE), Diamond I</div><div>Northwind#KR1 (KR), Grandmaster</div><hr><div>Exit</div></div>
-<div class="bar"><span><img src="../../../crates/switcher-app/assets/app-icon.png"></span><b>21:42</b></div></div>
+<div class="desk">
+  <div class="menu">
+    <div class="item">Open</div>
+    <hr>
+    <div class="item">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+      Main (EUW), Master
+    </div>
+    <div class="item">Quiet Ember#MID (EUNE), Diamond I</div>
+    <div class="item hover">Smurf (EUW), Diamond III</div>
+    <div class="item">Climb account (NA), Emerald I</div>
+    <div class="item">Northwind#KR1 (KR), Grandmaster</div>
+    <hr>
+    <div class="item">Exit</div>
+  </div>
+  <div class="taskbar">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg>
+    <span class="tray"><img src="../../../crates/switcher-app/assets/app-icon.png" width="20" height="20" alt=""></span>
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.5 16.5a4 4 0 0 1 5 0M12 20h.01"/></svg>
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.500-4H4zM15.500 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/></svg>
+    <span>9:41 PM<br>12/20/2026</span>
+  </div>
+</div>
