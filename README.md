@@ -145,7 +145,7 @@ No. Saved sign-ins only work on the PC where you made them. Add your accounts ag
 
 ## Update or remove
 
-**To update:** in Settings, click **Check for updates**. If there's a new version, download and unzip it. Right-click the app's icon by the clock, click **Exit**, then open the new one. Your accounts stay.
+**To update:** in Settings, open **Advanced** and click **Check for updates**. If there's a new version, download and unzip it. Right-click the app's icon by the clock, click **Exit**, then open the new one. Your accounts stay.
 
 **To remove:**
 
