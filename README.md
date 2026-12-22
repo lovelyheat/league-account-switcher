@@ -99,7 +99,7 @@ Here is what it does: it closes Riot Client and League, puts your saved sign-in 
 <summary><b>It's asking me to sign in again. Why?</b></summary>
 <br>
 
-Riot no longer accepts the saved sign-in. That happens if you clicked "Sign out", and sometimes it just runs out. Click **Sign in** on that account and sign in with **Stay signed in** ticked. When you see Riot Client's home screen, go back to the app and click the **Yes, signed in as** button.
+Riot no longer accepts the saved sign-in. That happens if you clicked "Sign out", and sometimes it just runs out. Click **Sign in** on that account and sign in with **Stay signed in** ticked. When you see Riot Client's home screen, go back to the app and click **Confirm sign-in**.
 
 </details>
 
