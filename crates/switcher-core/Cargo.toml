@@ -1,0 +1,8 @@
+[package]
+name = "switcher-core"
+description = "Account, rank, region and decay rules for League Account Switcher. No UI, no I/O."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
