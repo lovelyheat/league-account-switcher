@@ -44,6 +44,7 @@ impl State {
         }
         self.accounts = next;
         self.region = list::retain_region(self.region.take(), &self.accounts);
+        self.dismiss_hidden_edits();
         Ok(())
     }
 
@@ -108,6 +109,8 @@ impl State {
         let mode = if self.can_restore(id) { Mode::Restore } else { Mode::SignIn };
         match self.switcher.begin(id, mode) {
             Begin::Start => {
+                self.renaming = None;
+                self.removing = None;
                 (self.switch_error, self.consent) = (None, riot::Consent::default());
                 self.request_switch();
                 tx.focus(PANEL, false);

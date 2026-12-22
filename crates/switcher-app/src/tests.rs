@@ -143,6 +143,22 @@ fn the_switch_target_follows_the_account_through_sort_and_filter_clicks() {
 }
 
 #[test]
+fn nickname_edits_follow_sort_and_end_when_the_card_disappears() {
+    let mut rt = runtime(860.0);
+    tap(&mut rt, "rename/demo-3");
+    type_text(&mut rt, "Draft");
+    tap(&mut rt, "sort/Rank");
+    assert_eq!(rt.state.renaming.as_ref().unwrap().alias.text, "Draft");
+    tap(&mut rt, "region/KR");
+    assert!(rt.state.renaming.is_none());
+    tap(&mut rt, "region/all");
+    tap(&mut rt, "rename/demo-3");
+    tap(&mut rt, "search");
+    type_text(&mut rt, "nonexistent");
+    assert!(rt.state.renaming.is_none());
+}
+
+#[test]
 fn typing_in_search_filters_the_list() {
     let mut rt = runtime(860.0);
     tap(&mut rt, "search");
@@ -760,10 +776,14 @@ mod switching {
         assert!(shows(&rt, "Climb"), "typing replaces the old nickname");
         assert_eq!(saved(&id).as_deref(), Some("Climb"));
 
+        tap(&mut rt, "search");
+        type_text(&mut rt, "Climb");
         tap(&mut rt, &open);
         press(&mut rt, Key::Backspace);
         tap(&mut rt, &format!("{open}/save"));
         assert_eq!(saved(&id), None, "an empty field clears it");
+        assert!(element(&rt, "search").focused);
+        tap(&mut rt, "clear-filters");
         assert!(shows(&rt, "Paper Crane"));
 
         let open = format!("rename/{other}");

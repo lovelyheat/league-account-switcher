@@ -119,7 +119,8 @@ pub(crate) fn toolbar(s: &State, t: &Theme) -> El {
         .label("Search accounts")
         .placeholder("Search Riot ID, nickname or region", t.text_dim)
         .w_full()
-        .on_edit(|s: &mut State| &mut s.search);
+        .on_edit(|s: &mut State| &mut s.search)
+        .on_input_change(|s: &mut State, _| s.dismiss_hidden_edits());
 
     let region_chip = |label: String, value: Option<String>| {
         let on = s.region == value;
@@ -130,7 +131,10 @@ pub(crate) fn toolbar(s: &State, t: &Theme) -> El {
             value.as_deref().and_then(|v| s.flag(v)),
             t,
         )
-        .on_press(move |s: &mut State| s.region = value.clone())
+        .on_press(move |s: &mut State| {
+            s.region = value.clone();
+            s.dismiss_hidden_edits();
+        })
     };
     let options = list::region_options(&s.accounts);
     let regions = (options.len() > 1).then(|| {
@@ -278,10 +282,11 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
         format!("rename/{}", a.id.0),
         &glyphs::PENCIL,
         &format!("Change the nickname of {}", a.riot_id()),
-        true,
+        !s.add.open,
         t,
-    )
-    .on_press(move |s: &mut State, tx: &mut Tx| s.open_rename(&nid, tx));
+    );
+    let rename =
+        if s.add.open { rename } else { rename.on_press(move |s: &mut State, tx: &mut Tx| s.open_rename(&nid, tx)) };
     let tools = row().child(rename).child(remove);
 
     let card = row()

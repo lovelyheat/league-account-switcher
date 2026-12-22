@@ -29,6 +29,16 @@ impl State {
         self.renaming = Some(Rename { id: id.clone(), alias, error: None });
     }
 
+    pub fn dismiss_hidden_edits(&mut self) {
+        if self.renaming.is_none() && self.removing.is_none() {
+            return;
+        }
+        let shown = crate::list::apply(&self.accounts, &self.query());
+        let visible = |id: &AccountId| shown.iter().any(|&i| self.accounts[i].id == *id);
+        self.renaming = self.renaming.take().filter(|r| visible(&r.id));
+        self.removing = self.removing.take().filter(visible);
+    }
+
     pub fn cancel_rename(&mut self, tx: &mut Tx) {
         if let Some(r) = self.renaming.take() {
             tx.focus(format!("rename/{}", r.id.0), true);
@@ -49,10 +59,12 @@ impl State {
             }
         });
         match saved {
+            Ok(()) if self.renaming.is_none() => tx.focus("search", true),
             Ok(()) => self.cancel_rename(tx),
             Err(e) => {
                 if let Some(r) = &mut self.renaming {
                     r.error = Some(e);
+                    tx.focus(format!("rename/{}/field", id.0), true);
                 }
             }
         }
