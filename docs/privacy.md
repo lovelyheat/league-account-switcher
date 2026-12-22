@@ -11,7 +11,7 @@ Here is what happens when you choose Switch.
 1. It decrypts the saved copy, checks the account identifier against the profile when both are available and locates Riot Client.
 2. It asks before closing a running match, replacing an unsaved sign-in or restarting a client that already has the selected account signed in. Closing a match counts as leaving it. To keep an unsaved sign-in, cancel and add that account first.
 3. It saves the current sign-in to the matching profile and asks Riot and League to close. It can force them to quit if they stay open. It reads the file again in case Riot changed it during shutdown.
-4. It restores the selected account's file unless Riot already has a current copy for that account. It starts Riot Client and launches League by default. You can choose Riot Client alone under Settings, Riot Client & League.
+4. It restores the selected account's file unless Riot already has a current copy for that account. It starts Riot Client and launches League by default. You can choose Riot Client alone in Settings.
 5. It checks whether Riot Client accepts the sign-in. If it detects a rejection, it marks the sign-in as invalid and asks you to sign in again. Wait for Riot Client's home screen, then confirm the account in the switcher to save the replacement.
 
 ## What to know first
@@ -50,6 +50,6 @@ The switcher identifies itself as `LeagueAccountSwitcher/1.0` in its internet re
 
 To remove one profile and its saved sign-in, select the trash icon and confirm Remove. This leaves your Riot account and the current Riot Client session alone.
 
-To clear all profiles, settings and cached icons, open Settings, select Riot API and choose Remove if you saved a key. Turn off Start with Windows if you use it. Choose Exit from the tray icon and delete `%APPDATA%\LeagueAccountSwitcher`. If you used a prototype, also delete `%APPDATA%\LeagueAccountSwitcher.RunePrototype`. Import leaves the earlier app's files in `%LOCALAPPDATA%\LeagueAccountSwitcher`. Delete that folder only if you also want to erase the earlier app's data.
+To clear all profiles, settings and cached icons, open Settings, choose Advanced and remove the Riot API key if you saved one. Turn off Start with Windows if you use it. Choose Exit from the tray icon and delete `%APPDATA%\LeagueAccountSwitcher`. If you used a prototype, also delete `%APPDATA%\LeagueAccountSwitcher.RunePrototype`. Import leaves the earlier app's files in `%LOCALAPPDATA%\LeagueAccountSwitcher`. Delete that folder only if you also want to erase the earlier app's data.
 
 Sign out in Riot Client if you want to end its current session. If you enabled or tested alerts, Windows also retains a notification registration for the app. Clear any reminders that show account names in Notification Center.

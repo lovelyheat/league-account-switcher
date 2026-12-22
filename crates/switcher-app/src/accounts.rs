@@ -110,11 +110,11 @@ pub(crate) fn header(s: &State, t: &Theme) -> El {
     } else {
         refresh
     };
-    let settings =
-        icon_button("open-settings", &glyphs::SETTINGS, "Settings", true, t).on_press(|s: &mut State, tx: &mut Tx| {
-            s.open_settings();
-            tx.focus(s.settings_section.nav_key(), false);
-        });
+    let settings = icon_button(settings::GEAR, &glyphs::SETTINGS, "Settings", true, t)
+        .fill(if s.menu_open { t.hover } else { rune::Color::TRANSPARENT })
+        .has_popup(rune::HasPopup::Dialog)
+        .expanded(s.menu_open)
+        .on_press(State::open_menu);
     // An empty list has its own Add account button, and nothing to refresh.
     let listed = !s.accounts.is_empty();
     let mut actions = row().gap(4.0).items_center();
@@ -244,12 +244,20 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
     let rank_text = if a.has_rank() || a.last_synced_at.is_some() { a.rank_text() } else { "Never synced".into() };
     let said = if record.is_empty() { rank_text.clone() } else { format!("{rank_text}, {record}") };
     let mut rank_line = text(rank_text).key("rank").font(rank_font).color(rank_ink).label(format!("Solo/Duo: {said}"));
-    if !record.is_empty() {
+    let show_record = s.prefs.values.show_record;
+    if !record.is_empty() && !show_record {
         rank_line = rank_line.help(format!("Solo/Duo: {record}"));
     }
-    let mut standing = col().gap(4.0).child(rank_line);
+    let mut under = row().gap(8.0).flex_wrap().items_center();
+    if !record.is_empty() && show_record {
+        under = under.child(text(record.clone()).key("record").font(NUMERIC).color(t.text_dim).a11y_hidden());
+    }
     if decay.is_visible() {
-        standing = standing.child(row().child(decay_badge(decay, t)));
+        under = under.child(decay_badge(decay, t));
+    }
+    let mut standing = col().gap(4.0).min_w(0.0).shrink().child(rank_line);
+    if decay.is_visible() || (!record.is_empty() && show_record) {
+        standing = standing.child(under);
     }
     let mut emblem = el().size(40.0, 40.0).a11y_hidden();
     if a.has_rank()
@@ -259,7 +267,8 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
     }
     let ranked = row().gap(10.0).items_center().child(emblem).child(standing);
     // A fixed column lines ranks up across wide cards; it never truncates a rank.
-    let ranked = if narrow { ranked.grow(1.0).shrink().min_w(0.0) } else { ranked.w(220.0) };
+    let ranked =
+        if narrow { ranked.grow(1.0).shrink().min_w(0.0) } else { ranked.w(if show_record { 264.0 } else { 220.0 }) };
 
     let switch_label = match (target, restorable) {
         (true, _) => "Switching…",

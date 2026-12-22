@@ -1,451 +1,274 @@
-//! The settings page, laid out as a sidebar of
-//! categories beside one content pane. Narrow windows trade the sidebar for a strip of tabs above
-//! the pane. Each control saves its preference the moment it changes; the path fields and the API
-//! key save on Save or Return. The close button and Escape return to the account list as it was.
+//! Settings: a quick menu under the header's gear for everyday switches, and an Advanced page for
+//! client locations, the Riot API key and updates. Each control saves its preference the moment it
+//! changes; typed paths and the API key save on Save or Return.
+
+use std::path::PathBuf;
 
 use rune::{
-    Color, ColorScheme, El, Icon, LiveRegion, ScrollSpec, Tx, col, el, icon, row, secret_input, text, text_input,
+    Align, Color, ColorScheme, El, FileDialogOptions, LiveRegion, ScrollSpec, Side, Tx, col, el, icon, row,
+    secret_input, text, text_input,
 };
 
 use crate::alerts::NotifyStatus;
 use crate::data::apikey::KeyStatus;
 use crate::data::prefs::{LaunchTarget, Pref};
-use crate::riot::paths::Client;
+use crate::riot::paths::{self, Client};
 use crate::tray::StartupStatus;
-use crate::ui::controls::{self, Tone, button, segment, segmented, switch};
+use crate::ui::controls::{self, Tone, button, icon_button, segment, segmented, switch_row};
+use crate::ui::glyphs;
 use crate::ui::theme::Theme;
-use crate::ui::typeface::{BODY, CAPTION, GROUP, LABEL, NAV, PILL, SECTION, SMALL, TITLE};
+use crate::ui::typeface::{BODY, CAPTION, DISPLAY, LABEL, SMALL};
 use crate::updates;
 use crate::{Notice, State};
 
-/// Below this window width the sidebar becomes a strip of tabs.
-pub const SIDEBAR_MIN_WINDOW: f32 = 640.0;
-const SIDEBAR_W: f32 = 224.0;
-pub const SCROLL: &str = "settings-scroll";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Section {
-    Appearance,
-    Clients,
-    Alerts,
-    RiotApi,
-    About,
-}
-
-impl Section {
-    pub const ALL: [Section; 5] =
-        [Section::Appearance, Section::Clients, Section::Alerts, Section::RiotApi, Section::About];
-
-    pub fn key(self) -> &'static str {
-        match self {
-            Section::Appearance => "appearance",
-            Section::Clients => "clients",
-            Section::Alerts => "alerts",
-            Section::RiotApi => "riot-api",
-            Section::About => "about",
-        }
-    }
-
-    pub fn nav_key(self) -> String {
-        format!("settings-nav/{}", self.key())
-    }
-
-    fn title(self) -> &'static str {
-        match self {
-            Section::Appearance => "Appearance",
-            Section::Clients => "Riot Client & League",
-            Section::Alerts => "Decay alerts",
-            Section::RiotApi => "Riot API",
-            Section::About => "About & updates",
-        }
-    }
-
-    /// The name on a narrow window's tab strip.
-    fn short(self) -> &'static str {
-        match self {
-            Section::Appearance => "Appearance",
-            Section::Clients => "Clients",
-            Section::Alerts => "Alerts",
-            Section::RiotApi => "Riot API",
-            Section::About => "About",
-        }
-    }
-
-    fn group(self) -> &'static str {
-        match self {
-            Section::Appearance | Section::Clients | Section::Alerts => "App settings",
-            Section::RiotApi | Section::About => "Advanced",
-        }
-    }
-}
-
-static CLOSE: Icon = Icon {
-    name: "settings-close",
-    view: 16.0,
-    body: r#"<path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>"#,
-};
+pub const GEAR: &str = "open-settings";
+pub const SCROLL: &str = "advanced-scroll";
+const MENU_W: f32 = 324.0;
 
 const SCHEMES: [(ColorScheme, &str); 3] =
     [(ColorScheme::System, "System"), (ColorScheme::Light, "Light"), (ColorScheme::Dark, "Dark")];
 
-pub fn page(s: &State, t: &Theme, window_w: f32) -> El {
-    let wide = window_w >= SIDEBAR_MIN_WINDOW;
-    let current = s.settings_section;
-    let panel = panel(s, t, wide);
-    let root = col()
-        .key("settings")
-        .role("region")
-        .label("Settings")
-        .w_full()
-        .grow(1.0)
-        .min_h(0.0)
-        .on_escape(|s: &mut State, tx| s.close_settings(tx, true));
-    if wide {
-        let sidebar = col()
-            .key("settings-sidebar")
-            .w(SIDEBAR_W)
-            .h_full()
-            .shrink_by(0.0)
-            .fill(t.sidebar)
-            .border_sides([0.0, 1.0, 0.0, 0.0], t.line)
-            .px(12.0)
-            .pt(22.0)
-            .pb(16.0)
-            .gap(14.0)
-            .child(text("Settings").role("heading").font(SECTION).color(t.text).pl(10.0))
-            .child(nav(current, t, true));
-        root.child(row().w_full().grow(1.0).min_h(0.0).child(sidebar).child(panel))
-    } else {
-        let header = row()
-            .key("settings-header")
-            .w_full()
-            .pl(16.0)
-            .pr(12.0)
-            .pt(10.0)
-            .pb(6.0)
-            .gap(12.0)
-            .items_center()
-            .child(text("Settings").role("heading").font(SECTION).color(t.text).grow(1.0).truncate())
-            .child(close_button(t, false));
-        let strip = col()
-            .key("settings-strip")
-            .w_full()
-            .px(12.0)
-            .pb(10.0)
-            .border_sides([0.0, 0.0, 1.0, 0.0], t.line)
-            .child(nav(current, t, false));
-        root.fill(t.sidebar).child(header).child(strip).child(panel)
-    }
-}
-
-/// The categories: a grouped vertical list in the sidebar, or one wrapping row of tabs.
-fn nav(current: Section, t: &Theme, wide: bool) -> El {
-    let list = if wide { col().gap(2.0) } else { row().gap(4.0).flex_wrap() };
-    let mut list = list.key("settings-nav").role("tablist").label("Settings categories").focus_group();
-    let mut group = "";
-    for section in Section::ALL {
-        if wide && section.group() != group {
-            group = section.group();
-            let heading = text(group.to_uppercase()).font(GROUP).color(t.text_faint).a11y_hidden();
-            list = list
-                .child(row().pl(10.0).pt(if section == Section::ALL[0] { 0.0 } else { 14.0 }).pb(6.0).child(heading));
-        }
-        list = list.child(nav_item(section, section == current, t, wide));
-    }
-    list
-}
-
-fn nav_item(section: Section, on: bool, t: &Theme, wide: bool) -> El {
-    let item = row()
-        .key(section.nav_key())
-        .role("tab")
-        .label(section.title())
-        .controls("settings-panel")
-        .focusable(true)
-        .focus_selected(on)
-        .a11y_selected(on)
-        .items_center()
-        .radius(7.0)
-        .fill(if on { t.nav_active } else { t.sidebar })
-        .hover_fill(if on { t.nav_active } else { t.nav_hover })
-        .focus_ring(2.0, 0.0, t.accent)
-        .on_press(move |s: &mut State, tx: &mut Tx| s.show_section(section, tx));
-    let label = if wide { section.title() } else { section.short() };
-    let ink = if on { t.text } else { t.text_dim };
-    let item = if wide { item.w_full().h(36.0).px(10.0) } else { item.h(32.0).px(11.0) };
-    item.child(text(label).font(if wide { NAV } else { SMALL }).color(ink).truncate().a11y_hidden())
-}
-
-/// A round close button, with Discord's "ESC" under it when there's room.
-fn close_button(t: &Theme, with_hint: bool) -> El {
-    let close = el()
-        .key("settings-close")
-        .role("button")
-        .label("Close settings")
-        .shortcut_hint("Escape")
-        .focusable(true)
-        .size(34.0, 34.0)
-        .radius(17.0)
-        .center()
-        .border(1.5, t.text_faint.alpha(0.7))
-        .hover_fill(t.hover)
-        .focus_ring(2.0, 1.0, t.accent)
-        .child(icon(&CLOSE, 18.0).color(t.text_dim))
-        .on_press(|s: &mut State, tx: &mut Tx| s.close_settings(tx, false));
-    if !with_hint {
-        return close;
-    }
-    col().gap(5.0).items_center().child(close).child(text("ESC").font(PILL).color(t.text_faint).a11y_hidden())
-}
-
-fn panel(s: &State, t: &Theme, wide: bool) -> El {
-    let section = s.settings_section;
-    let pad = if wide { 36.0 } else { 16.0 };
-    let mut body = col().w_full().max_w(660.0).px(pad).pt(if wide { 0.0 } else { 18.0 }).pb(32.0).gap(20.0);
-    if !wide {
-        body = body.child(text(section.title()).role("heading").font(TITLE).color(t.text).wrap());
-    }
-    if let Some(error) = &s.save_error {
-        body = body.child(banner(error, t));
-    }
-    body = body.child(match section {
-        Section::Appearance => appearance(s, t),
-        Section::Clients => league(s, t),
-        Section::Alerts => decay_alerts(s, t),
-        Section::RiotApi => api_key(s, t),
-        Section::About => app_updates(s, t),
+/// The menu under the gear. Escape or a press outside closes it.
+pub fn menu(s: &State, t: &Theme) -> El {
+    let v = &s.prefs.values;
+    let theme = SCHEMES.into_iter().fold(segmented("theme", "Theme", t).w_full(), |r, (scheme, label)| {
+        r.child(
+            segment(format!("theme/{label}"), label, v.theme == scheme, t)
+                .grow(1.0)
+                .justify_center()
+                .on_press(move |s: &mut State, tx: &mut Tx| s.set_theme(scheme, tx)),
+        )
     });
-    let scroll = col()
-        .key(SCROLL)
-        .w_full()
-        .grow(1.0)
-        .min_h(0.0)
-        .scroll(ScrollSpec { stick_bottom: false })
-        .scroll_edge_fade(18.0)
-        .child(body);
-    let pane = col()
-        .key("settings-panel")
-        .role("tabpanel")
-        .label(section.title())
-        .grow(1.0)
-        .min_w(0.0)
-        .min_h(0.0)
-        .fill(t.surface);
-    if !wide {
-        return pane.w_full().child(scroll);
+    let launch =
+        LaunchTarget::ALL.into_iter().fold(segmented("launch", "Open after a switch", t).w_full(), |r, target| {
+            r.child(
+                segment(format!("launch/{}", target.label()), target.label(), v.launch_target == target, t)
+                    .grow(1.0)
+                    .justify_center()
+                    .on_press(move |s: &mut State| _ = s.set_pref(Pref::LaunchTarget, |p| p.launch_target = target)),
+            )
+        });
+    let (colored, record, sync, alerts, keep) =
+        (v.colored_rank_text, v.show_record, v.auto_sync, v.decay_alerts, v.keep_in_tray);
+
+    let mut body = col().w_full().gap(2.0).padding(8.0);
+    if let Some(error) = &s.save_error {
+        body = body.child(problem("save-error", error, t));
     }
-    let header = row()
-        .key("settings-header")
-        .w_full()
-        .max_w(660.0)
-        .px(pad)
-        .pt(26.0)
-        .pb(18.0)
-        .gap(16.0)
-        .items_start()
-        .child(text(section.title()).role("heading").font(TITLE).color(t.text).grow(1.0).shrink().wrap().pt(4.0))
-        .child(close_button(t, true));
-    pane.h_full().child(header).child(scroll)
-}
-
-fn banner(message: &str, t: &Theme) -> El {
-    row()
-        .key("save-error")
-        .role("alert")
-        .w_full()
-        .px(14.0)
-        .py(10.0)
-        .radius(10.0)
-        .fill(t.severity(switcher_core::Severity::Urgent).0)
-        .child(text(message).font(BODY).color(t.error).wrap().live_region(LiveRegion::Assertive))
-}
-
-/// A run of flat rows under an optional small heading, with hairlines between them.
-fn group(key: &str, heading: Option<&str>, rows: Vec<El>, t: &Theme) -> El {
-    let mut g = col().key(key).role("group").w_full();
-    if let Some(heading) = heading {
-        g = g.label(heading).child(text(heading.to_uppercase()).font(GROUP).color(t.text_faint).pb(4.0));
-    }
-    let n = rows.len();
-    for (i, r) in rows.into_iter().enumerate() {
-        g = g.child(r);
-        if i + 1 < n {
-            g = g.child(el().w_full().h(1.0).fill(t.line));
-        }
-    }
-    g
-}
-
-/// A label, an optional explanation under it, and the control on the right. The control drops
-/// below the text when the pane is narrow.
-fn setting(label: &str, caption: Option<&str>, control: El, t: &Theme) -> El {
-    let mut words =
-        col().gap(4.0).grow(1.0).flex_basis(240.0).shrink().child(text(label).font(LABEL).color(t.text).wrap());
-    if let Some(caption) = caption {
-        words = words.child(text(caption).font(CAPTION).color(t.text_dim).wrap());
-    }
-    row().w_full().py(16.0).gap(16.0).flex_wrap().items_center().justify_between().child(words).child(control)
-}
-
-/// A stacked block: a label, then whatever sits under it.
-fn block(label: &str, parts: Vec<El>, t: &Theme) -> El {
-    parts.into_iter().fold(col().w_full().py(16.0).gap(8.0).child(text(label).font(LABEL).color(t.text)), El::child)
-}
-
-/// A quiet aside: a demo limitation, how something works.
-fn note(key: &str, message: &str, t: &Theme) -> El {
-    col()
-        .key(key)
-        .w_full()
-        .px(14.0)
-        .py(11.0)
-        .radius(8.0)
-        .fill(t.field.alpha(0.6))
-        .child(text(message).font(CAPTION).color(t.text_dim).wrap())
-}
-
-fn status(key: &str, message: String, ok: bool, t: &Theme) -> El {
-    text(message).key(key).font(CAPTION).color(if ok { t.ok } else { t.error }).wrap().live_region(LiveRegion::Polite)
-}
-
-fn page_body(parts: Vec<El>) -> El {
-    parts.into_iter().fold(col().w_full().gap(24.0), El::child)
-}
-
-fn appearance(s: &State, t: &Theme) -> El {
-    let values = &s.prefs.values;
-    let tiles = SCHEMES.into_iter().fold(
-        row().key("theme").role("radiogroup").label("Theme").w_full().gap(12.0).focus_group(),
-        |r, (scheme, label)| r.child(theme_tile(scheme, label, values.theme == scheme, t)),
-    );
-    let theme =
-        col()
-            .w_full()
-            .pb(20.0)
-            .gap(12.0)
-            .child(col().gap(4.0).child(text("Theme").font(LABEL).color(t.text)).child(
-                text("System follows the Windows light or dark setting.").font(CAPTION).color(t.text_dim).wrap(),
+    body =
+        body.child(el().key("theme-row").w_full().pb(6.0).child(theme))
+            .child(switch_row("colored-ranks", "Color ranks by tier", colored, true, t).on_press(
+                move |s: &mut State| _ = s.set_pref(Pref::ColoredRankText, |p| p.colored_rank_text = !colored),
             ))
-            .child(tiles);
-    let colored = values.colored_rank_text;
-    page_body(vec![group(
-        "appearance-rows",
-        None,
-        vec![
-            theme,
-            setting(
-                "Color rank text by tier",
-                Some("Tints each account's rank line with its tier's colour."),
-                switch("colored-ranks", "Color rank text by tier", colored, t).on_press(move |s: &mut State| {
-                    _ = s.set_pref(Pref::ColoredRankText, |p| p.colored_rank_text = !colored)
-                }),
-                t,
-            ),
-        ],
-        t,
-    )])
-}
+            .child(
+                switch_row("show-record", "Show wins and losses", record, true, t)
+                    .on_press(move |s: &mut State| _ = s.set_pref(Pref::ShowRecord, |p| p.show_record = !record)),
+            )
+            .child(
+                switch_row("auto-sync", "Sync the signed-in account", sync, true, t)
+                    .help("Updates its level, icon and rank while Riot Client or League is open.")
+                    .on_press(move |s: &mut State| _ = s.set_pref(Pref::AutoSync, |p| p.auto_sync = !sync)),
+            )
+            .child(
+                switch_row("decay-alerts", "Solo/Duo decay reminders", alerts, true, t)
+                    .help("One silent reminder a day for Diamond and above with 2 days or less left.")
+                    .on_press(move |s: &mut State| s.set_decay_alerts(!alerts)),
+            );
+    if alerts {
+        body = body.child(decay_tools(s, t));
+    }
 
-/// One theme choice: a small picture of the window in that theme, and a radio under it.
-fn theme_tile(scheme: ColorScheme, label: &str, on: bool, t: &Theme) -> El {
-    let picture = match scheme {
-        ColorScheme::Light => miniature(&Theme::light(), 1.0),
-        ColorScheme::Dark => miniature(&Theme::dark(), 1.0),
-        ColorScheme::System => {
-            row().w_full().h_full().child(miniature(&Theme::light(), 0.5)).child(miniature(&Theme::dark(), 0.5))
-        }
-    };
-    let frame = el()
-        .w_full()
-        .h(78.0)
-        .radius(10.0)
-        .clip_rounded(10.0)
-        .border(if on { 2.0 } else { 1.0 }, if on { t.accent } else { t.line })
-        .child(picture);
-    let dot = el()
-        .size(16.0, 16.0)
-        .radius(8.0)
-        .center()
-        .border(if on { 5.0 } else { 1.5 }, if on { t.accent } else { t.text_faint })
-        .fill(if on { t.knob } else { Color::TRANSPARENT });
-    col()
-        .key(format!("theme/{label}"))
-        .role("radio")
-        .label(label)
-        .checked(on)
-        .focusable(true)
-        .grow(1.0)
-        .flex_basis(0.0)
-        .min_w(0.0)
-        .max_w(176.0)
-        .padding(6.0)
-        .gap(10.0)
-        .radius(13.0)
-        .hover_fill(t.nav_hover.alpha(0.6))
-        .focus_ring(2.0, 0.0, t.accent)
-        .on_press(move |s: &mut State, tx: &mut Tx| s.set_theme(scheme, tx))
-        .child(frame)
+    let starts = s.startup_status == StartupStatus::On;
+    let ready = s.startup_status != StartupStatus::Checking;
+    let mut startup =
+        switch_row("start-with-windows", "Start with Windows", starts, ready, t).help("Opens quietly in the tray.");
+    if ready {
+        startup = startup.on_press(move |s: &mut State| s.set_startup(!starts));
+    }
+    body = body.child(rule("rule/startup", t)).child(startup);
+    if let Some(e) = s.startup_status.problem() {
+        body = body.child(problem("startup-problem", e, t));
+    }
+    body = body
+        .child(
+            switch_row("keep-in-tray", "Keep running when closed", keep, true, t)
+                .help("Closing the window hides the app in the tray, next to the clock.")
+                .on_press(move |s: &mut State| _ = s.set_pref(Pref::KeepInTray, |p| p.keep_in_tray = !keep)),
+        )
+        .child(
+            col()
+                .key("launch-row")
+                .w_full()
+                .pt(6.0)
+                .gap(6.0)
+                .child(text("Open after a switch").font(CAPTION).color(t.text_dim).pl(10.0).a11y_hidden())
+                .child(launch),
+        )
+        .child(rule("rule/advanced", t))
         .child(
             row()
-                .gap(8.0)
-                .px(2.0)
+                .key("open-advanced")
+                .role("button")
+                .label("Advanced settings")
+                .focusable(true)
+                .w_full()
+                .h(38.0)
+                .px(10.0)
                 .items_center()
-                .child(dot)
-                .child(text(label).font(SMALL).color(if on { t.text } else { t.text_dim }).a11y_hidden()),
+                .radius(8.0)
+                .hover_fill(t.hover)
+                .focus_ring(2.0, 0.0, t.accent)
+                .child(text("Advanced").font(BODY).color(t.text).grow(1.0).a11y_hidden())
+                .child(icon(&glyphs::CHEVRON_RIGHT, 16.0).color(t.text_dim).a11y_hidden())
+                .on_press(|s: &mut State, tx: &mut Tx| s.open_advanced("settings-close", tx)),
+        );
+
+    col()
+        .key("settings-menu")
+        .role("dialog")
+        .label("Settings")
+        .w(MENU_W)
+        .anchored_fit(GEAR, Side::Bottom, Align::End, 6.0)
+        .modal_tx(true, |s: &mut State, tx: &mut Tx| s.close_menu(tx, false))
+        .on_escape(|s: &mut State, tx: &mut Tx| s.close_menu(tx, true))
+        .radius(12.0)
+        .fill(t.surface)
+        .border(1.0, t.line)
+        .shadow(10.0, 28.0, Color::BLACK.alpha(if t.dark { 0.45 } else { 0.18 }))
+        .child(
+            col()
+                .key("settings-menu-scroll")
+                .w_full()
+                .shrink()
+                .min_h(0.0)
+                .scroll(ScrollSpec { stick_bottom: false })
+                .scroll_edge_fade(18.0)
+                .child(body),
         )
 }
 
-/// The account list in miniature: a title bar and two cards. `share` is the part of the tile it
-/// fills, so System shows half of each.
-fn miniature(p: &Theme, share: f32) -> El {
-    let bar = |w: f32, c: Color| el().w(w).h(5.0).radius(2.5).fill(c);
-    let card = |selected: bool| {
-        row()
-            .w_full()
-            .h(20.0)
-            .px(6.0)
-            .gap(5.0)
-            .items_center()
-            .radius(4.0)
-            .fill(if selected { p.surface_selected } else { p.surface })
-            .border(1.0, if selected { p.accent } else { p.line })
-            .child(el().size(9.0, 9.0).radius(4.5).fill(p.field))
-            .child(col().gap(3.0).child(bar(34.0, p.text_dim)).child(bar(22.0, p.text_faint.alpha(0.6))))
+/// The test button and what came of it, shown while reminders are on.
+fn decay_tools(s: &State, t: &Theme) -> El {
+    let mut tools = col().key("decay-tools").w_full().px(10.0).pb(6.0).gap(6.0).child(row().child(
+        button("test-notification", "Send a test", Tone::Secondary, true, t).on_press(State::send_test_notification),
+    ));
+    tools = match (&s.test_notice, &s.notify) {
+        (Some(Notice::Saved), _) => tools.child(status("test-status", "Test sent.", true, t)),
+        (_, NotifyStatus::Failed(e)) => tools.child(status("notify-status", e, false, t)),
+        (Some(Notice::Error(e)), _) => tools.child(status("test-status", e, false, t)),
+        _ => tools,
     };
-    col()
-        .grow(share)
-        .flex_basis(0.0)
-        .min_w(0.0)
-        .h_full()
-        .fill(p.bg)
-        .clip_x()
-        .child(el().w_full().h(11.0).fill(p.titlebar).border_sides([0.0, 0.0, 1.0, 0.0], p.line))
-        .child(col().w_full().px(8.0).pt(7.0).gap(5.0).child(card(true)).child(card(false)))
+    tools
 }
 
+pub fn advanced(s: &State, t: &Theme) -> El {
+    let header = row()
+        .key("settings-header")
+        .w_full()
+        .max_w(680.0)
+        .pl(12.0)
+        .pr(20.0)
+        .pt(14.0)
+        .pb(10.0)
+        .gap(6.0)
+        .items_center()
+        .child(
+            icon_button("settings-close", &glyphs::BACK, "Back to accounts", true, t)
+                .on_press(|s: &mut State, tx: &mut Tx| s.close_settings(tx, false)),
+        )
+        .child(text("Advanced").role("heading").font(DISPLAY).color(t.text));
+    let mut body = col().w_full().max_w(680.0).px(20.0).pt(6.0).pb(28.0).gap(24.0);
+    if let Some(error) = &s.save_error {
+        body = body.child(problem("save-error", error, t));
+    }
+    body = body
+        .child(path_field(s, Client::Riot, t))
+        .child(path_field(s, Client::League, t))
+        .child(api_key(s, t))
+        .child(el().w_full().h(1.0).fill(t.line))
+        .child(app_updates(s, t));
+    col()
+        .key("advanced")
+        .role("region")
+        .label("Advanced settings")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .items_center()
+        .on_escape(|s: &mut State, tx| s.close_settings(tx, true))
+        .child(header)
+        .child(
+            col()
+                .key(SCROLL)
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .items_center()
+                .scroll(ScrollSpec { stick_bottom: false })
+                .scroll_edge_fade(14.0)
+                .child(body),
+        )
+}
+
+fn rule(key: &str, t: &Theme) -> El {
+    el().key(key).w_full().py(6.0).child(el().w_full().h(1.0).fill(t.line))
+}
+
+fn problem(key: &str, message: &str, t: &Theme) -> El {
+    col()
+        .key(key)
+        .role("alert")
+        .w_full()
+        .px(12.0)
+        .py(9.0)
+        .radius(8.0)
+        .fill(t.severity(switcher_core::Severity::Urgent).0)
+        .child(
+            text(message)
+                .key(format!("{key}/text"))
+                .font(CAPTION)
+                .color(t.error)
+                .wrap()
+                .live_region(LiveRegion::Assertive),
+        )
+}
+
+fn status(key: &str, message: &str, ok: bool, t: &Theme) -> El {
+    text(message).key(key).font(CAPTION).color(if ok { t.ok } else { t.error }).wrap().live_region(LiveRegion::Polite)
+}
+
+/// A label with whatever sits under it.
+fn block(label: &str, parts: Vec<El>, t: &Theme) -> El {
+    parts.into_iter().fold(col().w_full().gap(8.0).child(text(label).font(LABEL).color(t.text)), El::child)
+}
+
+/// Shows Save only while what's typed isn't saved, and Use automatic only while something is.
 fn path_field(s: &State, client: Client, t: &Theme) -> El {
-    let (edit, notice, key, label, placeholder, caption) = match client {
+    let v = &s.prefs.values;
+    let (edit, notice, saved, key, label, choose, caption) = match client {
         Client::Riot => (
             &s.riot_path,
             &s.riot_notice,
+            &v.riot_client_path,
             "riot-path",
-            "Riot Client path",
-            "Optional path to RiotClientServices.exe",
-            "Leave empty to find Riot Client automatically.",
+            "Riot Client program",
+            "Choose file",
+            "Only needed if a switch can't find Riot Client.",
         ),
         Client::League => (
             &s.league_path,
             &s.league_notice,
+            &v.league_client_path,
             "league-path",
-            "League Client path",
-            "Optional League of Legends install folder",
-            "Leave empty to find League automatically.",
+            "League of Legends folder",
+            "Choose folder",
+            "Only needed if ranks don't sync while League is open.",
         ),
     };
     let input = controls::field(text_input(edit, BODY), t)
         .key(key)
-        .label(format!("{label} override"))
-        .placeholder(placeholder, t.text_faint)
+        .label(label)
+        .placeholder("Found automatically", t.text_dim)
         .grow(1.0)
         .flex_basis(220.0)
         .min_w(0.0)
@@ -458,177 +281,55 @@ fn path_field(s: &State, client: Client, t: &Theme) -> El {
             Client::League => s.league_notice = None,
         })
         .on_submit(move |s: &mut State, _| s.save_path(client));
-    let save = button(format!("{key}/save"), "Save", Tone::Secondary, true, t)
-        .label(format!("Save {label}"))
-        .on_press(move |s: &mut State| s.save_path(client));
-    let under = match notice {
-        Some(Notice::Saved) => status(&format!("{key}/status"), "Saved.".into(), true, t),
-        Some(Notice::Error(e)) => status(&format!("{key}/status"), e.clone(), false, t),
-        None => text(caption).font(CAPTION).color(t.text_dim).wrap(),
-    };
-    block(label, vec![row().w_full().gap(8.0).flex_wrap().items_center().child(input).child(save), under], t)
-}
-
-fn league(s: &State, t: &Theme) -> El {
-    let values = &s.prefs.values;
-    let launch = LaunchTarget::ALL.into_iter().fold(segmented("launch", "Launch after switch", t), |r, target| {
-        r.child(
-            segment(format!("launch/{}", target.label()), target.label(), values.launch_target == target, t)
-                .on_press(move |s: &mut State| _ = s.set_pref(Pref::LaunchTarget, |p| p.launch_target = target)),
-        )
-    });
-    let (sync, keep) = (values.auto_sync, values.keep_in_tray);
-    let starts = s.startup_status == StartupStatus::On;
-    let toggle = switch("start-with-windows", "Start with Windows", starts, t);
-    let toggle = if s.startup_status == StartupStatus::Checking {
-        toggle
-    } else {
-        toggle.on_press(move |s: &mut State| s.set_startup(!starts))
-    };
-    let mut startup = setting("Start with Windows", Some("Opens in the tray, without a window."), toggle, t);
-    if let Some(problem) = s.startup_status.problem() {
-        startup = col().w_full().child(startup).child(
-            text(problem)
-                .key("startup-problem")
-                .role("alert")
-                .font(CAPTION)
-                .color(t.error)
-                .wrap()
-                .pb(14.0)
-                .live_region(LiveRegion::Polite),
+    let mut actions = row().gap(8.0).flex_wrap();
+    if paths::clean(&edit.text) != *saved {
+        actions = actions.child(
+            button(format!("{key}/save"), "Save", Tone::Primary, true, t)
+                .label(format!("Save {label}"))
+                .on_press(move |s: &mut State| s.save_path(client)),
         );
     }
-    page_body(vec![
-        group(
-            "launch-group",
-            Some("Launch"),
-            vec![setting(
-                "Launch after switch",
-                Some("What a switch opens once the saved sign-in is restored."),
-                launch,
-                t,
-            )],
-            t,
-        ),
-        group("paths", Some("Client paths"), vec![path_field(s, Client::Riot, t), path_field(s, Client::League, t)], t),
-        group(
-            "background",
-            Some("Background"),
-            vec![
-                setting(
-                    "Sync the signed-in account",
-                    Some("While Riot Client or League Client is open, keeps its level, icon and rank current."),
-                    switch("auto-sync", "Sync the signed-in account", sync, t)
-                        .on_press(move |s: &mut State| _ = s.set_pref(Pref::AutoSync, |p| p.auto_sync = !sync)),
-                    t,
-                ),
-                setting(
-                    "Keep running in the tray when closed",
-                    Some("Closing the window hides it. Exit from the tray icon's menu."),
-                    switch("keep-in-tray", "Keep running in the tray when closed", keep, t)
-                        .on_press(move |s: &mut State| _ = s.set_pref(Pref::KeepInTray, |p| p.keep_in_tray = !keep)),
-                    t,
-                ),
-                startup,
-            ],
-            t,
-        ),
-        note(
-            "league-demo-note",
-            "A switch closes Riot and League, restores the saved sign-in and starts this Riot Client. It asks before closing a running match.",
-            t,
-        ),
-    ])
-}
-
-fn decay_alerts(s: &State, t: &Theme) -> El {
-    let on = s.prefs.values.decay_alerts;
-    let toggle =
-        switch("decay-alerts", "Solo/Duo decay alerts", on, t).on_press(move |s: &mut State| s.set_decay_alerts(!on));
-    let (setup, ready) = match (&s.notify, on) {
-        (NotifyStatus::Failed(e), _) => (e.clone(), false),
-        (NotifyStatus::Ready, _) => ("Windows notifications are set up for this app.".to_owned(), true),
-        (NotifyStatus::NotSetUp, true) => {
-            ("Notifications are set up when a reminder or a test is sent.".to_owned(), true)
-        }
-        (NotifyStatus::NotSetUp, false) => {
-            ("Turning alerts on sets up Windows notifications for this app.".to_owned(), true)
-        }
-    };
-    let setup = text(setup).key("notify-status").font(CAPTION).color(if ready { t.text_dim } else { t.error }).wrap();
-    let test = button("test-notification", "Send test notification", Tone::Secondary, true, t)
-        .on_press(State::send_test_notification);
-    let mut tools = col().w_full().py(16.0).gap(8.0).child(
-        row()
-            .w_full()
-            .gap(16.0)
-            .flex_wrap()
-            .items_center()
-            .justify_between()
-            .child(
-                col()
-                    .gap(4.0)
-                    .grow(1.0)
-                    .flex_basis(240.0)
-                    .shrink()
-                    .child(text("Notifications").font(LABEL).color(t.text))
-                    .child(setup),
-            )
-            .child(test),
+    actions = actions.child(
+        button(format!("{key}/choose"), choose, Tone::Secondary, true, t)
+            .label(format!("{choose} for {label}"))
+            .on_press(move |s: &mut State, tx: &mut Tx| s.choose_path(client, tx)),
     );
-    tools = match &s.test_notice {
-        Some(Notice::Saved) => tools.child(status(
-            "test-status",
-            "Test notification sent. It doesn't count toward the daily reminder.".into(),
-            true,
-            t,
-        )),
-        Some(Notice::Error(e)) => tools.child(status("test-status", e.clone(), false, t)),
-        None => tools,
+    if saved.is_some() {
+        actions = actions.child(
+            button(format!("{key}/clear"), "Use automatic", Tone::Secondary, true, t)
+                .label(format!("Find {label} automatically"))
+                .on_press(move |s: &mut State, tx: &mut Tx| {
+                    s.set_path_text(client, "");
+                    s.save_path(client);
+                    tx.focus(key, false);
+                }),
+        );
+    }
+    let under = match notice {
+        Some(Notice::Saved) => status(&format!("{key}/status"), "Saved.", true, t),
+        Some(Notice::Error(e)) => status(&format!("{key}/status"), e, false, t),
+        None => text(caption).font(CAPTION).color(t.text_dim).wrap(),
     };
-    page_body(vec![
-        group(
-            "alerts-rows",
-            None,
-            vec![
-                setting(
-                    "Solo/Duo decay alerts",
-                    Some(
-                        "One silent, grouped reminder per 24 hours for Diamond+ accounts with 2 days or less remaining. Works while the app is open or in the tray.",
-                    ),
-                    toggle,
-                    t,
-                ),
-                tools,
-            ],
-            t,
-        ),
-        note(
-            "alerts-demo-note",
-            "Reminders use the rank last synced for each account. Sign in to an account, or use Refresh all with a Riot API key, to keep its decay date current.",
-            t,
-        ),
-    ])
+    block(label, vec![row().w_full().gap(8.0).flex_wrap().items_center().child(input).child(actions), under], t)
 }
 
 fn api_key(s: &State, t: &Theme) -> El {
     let busy = s.key_status == KeyStatus::Checking;
+    let saved = s.key_status == KeyStatus::Saved;
     let input = controls::field(secret_input(&s.api_key, BODY), t)
         .key("api-key")
         .label("Riot Developer API key")
-        .placeholder(
-            if s.key_status == KeyStatus::Saved { "Enter a new key to replace it" } else { "RGAPI-…" },
-            t.text_faint,
-        )
+        .placeholder(if saved { "Enter a new key to replace it" } else { "RGAPI-…" }, t.text_dim)
         .grow(1.0)
         .flex_basis(220.0)
         .min_w(0.0)
         .on_secret_edit(|s: &mut State| &mut s.api_key)
         .on_submit(|s: &mut State, _| s.save_key());
-    let save = button("api-key/save", "Save key", Tone::Primary, !busy && !s.api_key.is_empty(), t);
-    let save = if busy || s.api_key.is_empty() { save } else { save.on_press(State::save_key) };
-    let mut actions = row().w_full().gap(8.0).flex_wrap().items_center().child(input).child(save);
-    if s.key_status == KeyStatus::Saved {
+    let can_save = !busy && !s.api_key.is_empty();
+    let save = button("api-key/save", "Save key", Tone::Primary, can_save, t);
+    let save = if can_save { save.on_press(State::save_key) } else { save };
+    let mut actions = row().gap(8.0).flex_wrap().child(save);
+    if saved {
         actions =
             actions.child(button("api-key/remove", "Remove", Tone::Secondary, true, t).on_press(State::remove_key));
     }
@@ -639,20 +340,18 @@ fn api_key(s: &State, t: &Theme) -> El {
         .color(if ok { t.text_dim } else { t.error })
         .wrap()
         .live_region(LiveRegion::Polite);
-    page_body(vec![
-        col()
-            .w_full()
-            .gap(4.0)
-            .child(text("Developer API key (optional)").font(LABEL).color(t.text))
-            .child(
-                text("Refreshes signed-out accounts with a key encrypted for your Windows user. Auto-sync works without one. It's never written to the settings file.")
-                    .font(CAPTION)
-                    .color(t.text_dim)
-                    .wrap(),
-            ),
-        col().w_full().gap(8.0).child(actions).child(status),
-        note("api-note", "The key is sent only to Riot's own API, and only when you refresh all accounts.", t),
-    ])
+    block(
+        "Riot API key (optional)",
+        vec![
+            text("Lets Refresh update accounts you aren't signed in to. The key is encrypted for your Windows user and sent only to Riot.")
+                .font(CAPTION)
+                .color(t.text_dim)
+                .wrap(),
+            row().w_full().gap(8.0).flex_wrap().items_center().child(input).child(actions),
+            status,
+        ],
+        t,
+    )
 }
 
 fn app_updates(s: &State, t: &Theme) -> El {
@@ -661,50 +360,92 @@ fn app_updates(s: &State, t: &Theme) -> El {
     let check = if checking { check } else { check.on_press(State::check_updates) };
     let build =
         text(updates::build_label(updates::build_commit())).key("build").font(SMALL).color(t.text_dim).selectable(true);
-    let links = [
-        ("download", "Download ZIP", &s.update.download),
-        ("release", "View release on GitHub", &s.update.release_page),
-    ];
-    let links = links
-        .into_iter()
-        .filter_map(|(key, label, url)| Some((key, label, url.clone()?)))
-        .filter(|(_, _, url)| updates::is_release_link(url));
-    let links = links.fold(row().gap(8.0).flex_wrap(), |r, (key, label, url)| {
-        r.child(
-            button(format!("update/{key}"), label, Tone::Secondary, true, t)
-                .role("link")
-                .help(url.clone())
-                .on_press(move |_: &mut State, tx: &mut Tx| _ = tx.open_url(&url)),
-        )
-    });
-    let version = row()
-        .w_full()
-        .gap(16.0)
-        .flex_wrap()
-        .items_center()
-        .justify_between()
-        .child(
-            col()
-                .gap(4.0)
-                .grow(1.0)
-                .flex_basis(200.0)
-                .shrink()
-                .child(text("League Account Switcher").font(LABEL).color(t.text))
-                .child(build),
-        )
-        .child(check);
     let result = text(s.update.message.clone())
         .key("update-status")
         .font(CAPTION)
         .color(t.text_dim)
         .wrap()
         .live_region(LiveRegion::Polite);
-    page_body(vec![
-        col().w_full().gap(12.0).child(version).child(result).child(links),
-        note(
-            "updates-note",
-            "Compares this build's commit with the latest GitHub release. Nothing is downloaded or installed automatically.",
-            t,
-        ),
-    ])
+    let links = [
+        ("download", "Download ZIP", &s.update.download),
+        ("release", "View release on GitHub", &s.update.release_page),
+    ];
+    let links: Vec<El> = links
+        .into_iter()
+        .filter_map(|(key, label, url)| Some((key, label, url.clone()?)))
+        .filter(|(_, _, url)| updates::is_release_link(url))
+        .map(|(key, label, url)| {
+            button(format!("update/{key}"), label, Tone::Secondary, true, t)
+                .role("link")
+                .help(url.clone())
+                .on_press(move |_: &mut State, tx: &mut Tx| _ = tx.open_url(&url))
+        })
+        .collect();
+    let words = col().gap(4.0).grow(1.0).flex_basis(200.0).shrink().child(build).child(result);
+    let mut out = col()
+        .w_full()
+        .gap(12.0)
+        .child(row().w_full().gap(16.0).flex_wrap().items_center().justify_between().child(words).child(check));
+    if !links.is_empty() {
+        out = out.child(links.into_iter().fold(row().gap(8.0).flex_wrap(), El::child));
+    }
+    out
+}
+
+impl State {
+    pub fn open_menu(&mut self, tx: &mut Tx) {
+        self.menu_open = true;
+        self.test_notice = None;
+        let theme = self.prefs.values.theme;
+        let label = SCHEMES.iter().find(|(s, _)| *s == theme).map_or("System", |(_, label)| label);
+        tx.focus(format!("theme/{label}"), false);
+    }
+
+    pub fn close_menu(&mut self, tx: &mut Tx, ring: bool) {
+        self.menu_open = false;
+        tx.focus(GEAR, ring);
+    }
+
+    pub fn open_advanced(&mut self, focus: &str, tx: &mut Tx) {
+        self.menu_open = false;
+        self.page = crate::Page::Advanced;
+        tx.focus(focus, false);
+    }
+
+    fn set_path_text(&mut self, client: Client, path: &str) {
+        let edit = rune::TextEdit::new(path);
+        match client {
+            Client::Riot => self.riot_path = edit,
+            Client::League => self.league_path = edit,
+        }
+    }
+
+    /// Windows' own picker. What's picked is saved at once, if it's the right file or folder.
+    fn choose_path(&mut self, client: Client, tx: &mut Tx) {
+        let start = PathBuf::from(r"C:\Riot Games");
+        let options = FileDialogOptions {
+            directory: start.is_dir().then_some(start),
+            add_to_recent: false,
+            ..FileDialogOptions::default()
+        };
+        let land = move |s: &mut State, picked: rune::FileDialogResult, _: &mut Tx| match picked {
+            Ok(Some(path)) => {
+                s.set_path_text(client, &path.to_string_lossy());
+                s.save_path(client);
+            }
+            Ok(None) => {}
+            Err(e) => s.path_notice(client, Notice::Error(format!("Couldn't open the file picker: {e}"))),
+        };
+        match client {
+            Client::Riot => {
+                let mut options = options.filter("RiotClientServices.exe", &["exe"]);
+                options.title = "Choose RiotClientServices.exe".into();
+                tx.open_file(options, land);
+            }
+            Client::League => tx.open_folder(
+                FileDialogOptions { title: "Choose your League of Legends folder".into(), ..options },
+                land,
+            ),
+        }
+    }
 }

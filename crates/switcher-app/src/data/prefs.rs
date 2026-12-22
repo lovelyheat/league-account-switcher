@@ -1,4 +1,4 @@
-//! The preferences the settings page edits. Each one is its own key in
+//! The preferences the settings edit. Each one is its own key in
 //! Rune's `Prefs` file, read on its own and saved the moment it changes, so a bad or missing value
 //! resets that preference alone. The Riot API key is never stored here: see `apikey`.
 
@@ -60,6 +60,7 @@ fn parse_scheme(code: &str) -> Option<ColorScheme> {
 pub struct Preferences {
     pub theme: ColorScheme,
     pub colored_rank_text: bool,
+    pub show_record: bool,
     pub launch_target: LaunchTarget,
     pub riot_client_path: Option<String>,
     pub league_client_path: Option<String>,
@@ -75,6 +76,7 @@ impl Default for Preferences {
         Preferences {
             theme: ColorScheme::System,
             colored_rank_text: false,
+            show_record: false,
             launch_target: LaunchTarget::League,
             riot_client_path: None,
             league_client_path: None,
@@ -86,11 +88,12 @@ impl Default for Preferences {
     }
 }
 
-/// One preference: its key, how it reads and writes, and how the settings page names it in an error.
+/// One preference: its key, how it reads and writes, and how an error names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pref {
     Theme,
     ColoredRankText,
+    ShowRecord,
     LaunchTarget,
     RiotClientPath,
     LeagueClientPath,
@@ -102,9 +105,10 @@ pub enum Pref {
 
 impl Pref {
     #[cfg(test)]
-    pub const ALL: [Pref; 9] = [
+    pub const ALL: [Pref; 10] = [
         Pref::Theme,
         Pref::ColoredRankText,
+        Pref::ShowRecord,
         Pref::LaunchTarget,
         Pref::RiotClientPath,
         Pref::LeagueClientPath,
@@ -118,6 +122,7 @@ impl Pref {
         match self {
             Pref::Theme => "theme",
             Pref::ColoredRankText => "colored_rank_text",
+            Pref::ShowRecord => "show_record",
             Pref::LaunchTarget => "launch_target",
             Pref::RiotClientPath => "riot_client_path",
             Pref::LeagueClientPath => "league_client_path",
@@ -132,6 +137,7 @@ impl Pref {
         match self {
             Pref::Theme => "the theme",
             Pref::ColoredRankText => "rank colours",
+            Pref::ShowRecord => "the wins and losses setting",
             Pref::LaunchTarget => "the launch target",
             Pref::RiotClientPath => "the Riot Client path",
             Pref::LeagueClientPath => "the League Client path",
@@ -157,6 +163,7 @@ impl Preferences {
         Preferences {
             theme: read::<String>(store, Pref::Theme).and_then(|c| parse_scheme(&c)).unwrap_or(d.theme),
             colored_rank_text: read(store, Pref::ColoredRankText).unwrap_or(d.colored_rank_text),
+            show_record: read(store, Pref::ShowRecord).unwrap_or(d.show_record),
             launch_target: read::<String>(store, Pref::LaunchTarget)
                 .and_then(|c| LaunchTarget::parse(&c))
                 .unwrap_or(d.launch_target),
@@ -184,6 +191,7 @@ impl Preferences {
         match pref {
             Pref::Theme => put(store, pref, scheme_code(self.theme)),
             Pref::ColoredRankText => put(store, pref, &self.colored_rank_text),
+            Pref::ShowRecord => put(store, pref, &self.show_record),
             Pref::LaunchTarget => put(store, pref, self.launch_target.code()),
             Pref::RiotClientPath => put_opt(store, pref, self.riot_client_path.as_ref()),
             Pref::LeagueClientPath => put_opt(store, pref, self.league_client_path.as_ref()),
@@ -249,7 +257,7 @@ mod tests {
         let p = PrefStore::memory().values;
         assert_eq!(p, Preferences::default());
         assert!(p.auto_sync, "AutoSyncWithLcu defaults on");
-        assert!(!p.decay_alerts && !p.keep_in_tray && !p.colored_rank_text);
+        assert!(!p.decay_alerts && !p.keep_in_tray && !p.colored_rank_text && !p.show_record);
         assert_eq!(p.theme, ColorScheme::System);
         assert_eq!(p.launch_target, LaunchTarget::League);
     }

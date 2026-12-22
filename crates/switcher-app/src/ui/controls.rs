@@ -3,7 +3,7 @@
 use rune::{Align, Color, El, Icon, Spring, el, icon, row, text};
 
 use crate::ui::theme::Theme;
-use crate::ui::typeface::{BUTTON, PILL, SMALL};
+use crate::ui::typeface::{BODY, BUTTON, PILL, SMALL};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
@@ -79,23 +79,46 @@ pub fn icon_button(key: impl Into<String>, glyph: &'static Icon, label: &str, en
         .child(icon(glyph, 17.0).color(ink).a11y_hidden())
 }
 
-pub fn switch(key: impl Into<String>, label: &str, on: bool, t: &Theme) -> El {
+/// A labelled switch. The whole row is the control.
+pub fn switch_row(key: &str, label: &str, on: bool, enabled: bool, t: &Theme) -> El {
     let knob = el().size(16.0, 16.0).radius(8.0).fill(t.knob).absolute(if on { 21.0 } else { 3.0 }, 3.0);
-    el().key(key.into())
+    let track = el()
+        .size(40.0, 22.0)
+        .shrink_by(0.0)
+        .radius(11.0)
+        .fill(if on { t.accent } else { t.switch_off })
+        .motion(Spring::SNAPPY)
+        .child(knob);
+    row()
+        .key(key)
         .role("switch")
         .label(label)
         .checked(on)
-        .focusable(true)
-        .size(40.0, 22.0)
-        .radius(11.0)
-        .fill(if on { t.accent } else { t.switch_off })
-        .focus_ring(2.0, 1.0, t.accent)
-        .motion(Spring::SNAPPY)
-        .child(knob)
+        .disabled(!enabled)
+        .focusable(enabled)
+        .w_full()
+        .h(38.0)
+        .px(10.0)
+        .gap(12.0)
+        .items_center()
+        .radius(8.0)
+        .hover_fill(if enabled { t.hover } else { Color::TRANSPARENT })
+        .focus_ring(2.0, 0.0, t.accent)
+        .child(text(label).font(BODY).color(t.text).grow(1.0).a11y_hidden())
+        .child(track)
 }
 
 pub fn segmented(key: &str, label: &str, t: &Theme) -> El {
-    row().key(key).role("radiogroup").label(label).gap(2.0).padding(3.0).radius(9.0).fill(t.field).flex_wrap()
+    row()
+        .key(key)
+        .role("radiogroup")
+        .label(label)
+        .gap(2.0)
+        .padding(3.0)
+        .radius(9.0)
+        .fill(t.field)
+        .flex_wrap()
+        .focus_group()
 }
 
 pub fn segment(key: String, label: &str, on: bool, t: &Theme) -> El {
@@ -110,6 +133,8 @@ pub fn segment(key: String, label: &str, on: bool, t: &Theme) -> El {
         .radius(7.0)
         .fill(if on { t.segment_on } else { t.field })
         .hover_fill(if on { t.segment_on } else { t.hover })
+        .border(1.0, if on { t.text_faint } else { Color::TRANSPARENT })
+        .focus_selected(on)
         .focus_ring(2.0, 1.0, t.accent)
         .child(text(label).font(SMALL).color(if on { t.text } else { t.text_dim }).a11y_hidden())
 }

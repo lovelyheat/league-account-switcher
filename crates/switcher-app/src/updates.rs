@@ -55,7 +55,7 @@ impl UpdateResult {
 }
 
 /// Whether `url` is one of this repository's release pages or downloads, the only links the
-/// settings page opens.
+/// Advanced page opens.
 pub fn is_release_link(url: &str) -> bool {
     let releases = format!("{WEB}/releases/");
     url.strip_prefix(&releases).is_some_and(|rest| {

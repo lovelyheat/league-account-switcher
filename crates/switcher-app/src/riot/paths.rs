@@ -6,9 +6,9 @@ use std::path::{Component, Path, PathBuf, Prefix};
 pub const RIOT_CLIENT_EXE: &str = "RiotClientServices.exe";
 pub const LEAGUE_CLIENT_EXE: &str = "LeagueClient.exe";
 
-pub const RIOT_PATH_ERROR: &str =
-    "Riot Client override must point to RiotClientServices.exe or the folder containing it on a local drive.";
-pub const LEAGUE_PATH_ERROR: &str = "League Client override must point to LeagueClient.exe or the League of Legends folder containing it on a local drive.";
+pub const RIOT_PATH_ERROR: &str = "Choose RiotClientServices.exe, or the folder it's in, on a drive in this PC.";
+pub const LEAGUE_PATH_ERROR: &str =
+    "Choose the League of Legends folder that has LeagueClient.exe in it, on a drive in this PC.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Client {

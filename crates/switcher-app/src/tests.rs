@@ -89,12 +89,17 @@ fn land(rt: &mut Runtime<State>) {
     panic!("a background job landed");
 }
 
-fn open_section(rt: &mut Runtime<State>, section: Section) {
-    if rt.state.page != Page::Settings {
+fn open_menu(rt: &mut Runtime<State>) {
+    if !rt.state.menu_open {
         tap(rt, "open-settings");
     }
-    tap(rt, &section.nav_key());
-    assert_eq!(rt.state.settings_section, section);
+    assert!(rt.find("settings-menu").is_some());
+}
+
+fn open_advanced(rt: &mut Runtime<State>) {
+    open_menu(rt);
+    tap(rt, "open-advanced");
+    assert_eq!(rt.state.page, Page::Advanced);
 }
 
 fn target_title(rt: &Runtime<State>) -> Option<String> {
@@ -216,7 +221,7 @@ fn clear_filters_restores_every_account() {
 }
 
 #[test]
-fn settings_open_and_close_without_losing_the_list() {
+fn settings_open_over_the_list_and_close_without_losing_it() {
     let mut rt = runtime_at(offline(), 860.0, 640.0);
     tap(&mut rt, "sort/Name");
     begin(&mut rt, "demo-7");
@@ -228,11 +233,15 @@ fn settings_open_and_close_without_losing_the_list() {
     assert!(scrolled > 0.0, "the list scrolled");
     let card = rt.find("account/demo-7");
 
-    tap(&mut rt, "open-settings");
-    assert_eq!(rt.state.page, Page::Settings);
-    assert!(!rt.accessibility_json().to_string().contains("Glasswing"), "the list is hidden behind the page");
-    assert!(rt.find("settings-close").is_some());
+    open_menu(&mut rt);
+    press(&mut rt, Key::Escape);
+    assert!(!rt.state.menu_open);
+    assert!(rt.state.switcher.flow().is_some(), "Escape closes the menu, not the switch under it");
+    assert!(element(&rt, "open-settings").focused, "focus returns to the gear");
 
+    open_advanced(&mut rt);
+    assert!(!rt.state.menu_open);
+    assert!(!rt.accessibility_json().to_string().contains("Glasswing"), "the list is hidden behind the page");
     press(&mut rt, Key::Escape);
     assert_eq!(rt.state.page, Page::Accounts);
     assert_eq!(rt.scroll_offset_f64("accounts").unwrap().1, scrolled);
@@ -240,99 +249,56 @@ fn settings_open_and_close_without_losing_the_list() {
     assert_eq!(rt.state.sort, SortOrder::Name);
     assert_eq!(rt.state.search.text, "e");
     assert_eq!(target_title(&rt).as_deref(), Some("Glasswing"));
-    assert!(element(&rt, "open-settings").focused, "focus returns to the Settings button");
+    assert!(element(&rt, "open-settings").focused);
 
-    tap(&mut rt, "open-settings");
-    tap(&mut rt, "settings-close");
-    assert_eq!(rt.state.page, Page::Accounts);
-    assert_eq!(rt.scroll_offset_f64("accounts").unwrap().1, scrolled);
-}
-
-#[test]
-fn a_small_window_uses_tabs_scrolls_each_section_and_keeps_close_in_reach() {
-    let mut rt = runtime_at(offline(), 420.0, 400.0);
-    tap(&mut rt, "open-settings");
-    assert!(rt.find("settings-sidebar").is_none(), "no sidebar at 420 wide");
-    assert!(visible(&rt, "settings-close"));
-    for section in Section::ALL {
-        tap(&mut rt, &section.nav_key());
-        assert_eq!(rt.state.settings_section, section);
-        assert!(visible(&rt, &section.nav_key()), "{section:?} tab stays on screen");
-        let tab = element(&rt, &section.nav_key());
-        assert!(tab.rect[0] >= 0.0 && tab.rect[0] + tab.rect[2] <= 420.0, "{section:?} tab fits the width");
-        rt.update(|_, tx| tx.scroll_to_bottom_instant(settings::SCROLL));
-        settle(&mut rt);
-        assert!(visible(&rt, "settings-close"), "close stays put under {section:?}");
-    }
-
-    open_section(&mut rt, Section::Clients);
-    assert_eq!(rt.scroll_offset_f64(settings::SCROLL).unwrap().1, 0.0, "a new section starts at its top");
-    assert!(!visible(&rt, "start-with-windows"), "the section is taller than the window");
-    rt.update(|_, tx| tx.scroll_to_bottom_instant(settings::SCROLL));
-    settle(&mut rt);
-    assert!(visible(&rt, "start-with-windows"));
-    for key in ["riot-path", "riot-path/save", "launch/Riot Client only", "keep-in-tray", "start-with-windows"] {
-        let e = element(&rt, key);
-        assert!(e.rect[0] >= 0.0 && e.rect[0] + e.rect[2] <= 420.0, "{key} fits the width");
-    }
+    open_advanced(&mut rt);
     tap(&mut rt, "settings-close");
     assert_eq!(rt.state.page, Page::Accounts);
 }
 
 #[test]
-fn a_wide_window_shows_a_sidebar_and_one_section_at_a_time() {
+fn a_press_outside_the_menu_or_on_the_gear_only_closes_it() {
     let mut rt = runtime(860.0);
+    open_menu(&mut rt);
+    tap(&mut rt, "sort/Name");
+    assert!(!rt.state.menu_open);
+    assert_ne!(rt.state.sort, SortOrder::Name, "the press that closes the menu does nothing else");
+    open_menu(&mut rt);
     tap(&mut rt, "open-settings");
-    assert!(rt.find("settings-sidebar").is_some());
-    assert!(rt.find("settings-strip").is_none());
-    assert!(rt.find("theme/Dark").is_some());
-    assert!(rt.find("check-updates").is_none(), "only the open section is built");
-
-    tap(&mut rt, &Section::About.nav_key());
-    assert!(rt.find("check-updates").is_some());
-    assert!(rt.find("theme/Dark").is_none());
-    assert_eq!(fill(&mut rt, &Section::About.nav_key()), Theme::dark().nav_active);
-    assert_eq!(fill(&mut rt, &Section::Appearance.nav_key()), Theme::dark().sidebar);
-
-    press(&mut rt, Key::Escape);
-    tap(&mut rt, "open-settings");
-    assert_eq!(rt.state.settings_section, Section::About, "settings reopen where they were left");
-    assert!(element(&rt, &Section::About.nav_key()).focused, "focus lands on the open category");
+    assert!(!rt.state.menu_open, "the gear closes it too");
 }
 
 #[test]
-fn arrow_keys_move_through_categories_and_escape_closes_from_any_of_them() {
-    for width in [860.0, 420.0] {
-        let mut rt = runtime(width);
-        tap(&mut rt, "open-settings");
-        rt.update(|_, tx| tx.focus(Section::Appearance.nav_key(), true));
-        settle(&mut rt);
-        press(&mut rt, Key::Down);
-        assert_eq!(rt.state.settings_section, Section::Clients, "at {width}");
+fn the_menu_is_worked_from_the_keyboard_and_fits_small_windows() {
+    for (w, h) in [(860.0, 640.0), (420.0, 400.0), (380.0, 360.0)] {
+        let mut rt = runtime_at(offline(), w, h);
+        open_menu(&mut rt);
+        let menu = element(&rt, "settings-menu").rect;
+        assert!(menu[0] >= 0.0 && menu[0] + menu[2] <= w && menu[1] + menu[3] <= h, "{menu:?} in {w}x{h}");
+        assert!(element(&rt, "theme/System").focused);
         press(&mut rt, Key::Right);
-        assert_eq!(rt.state.settings_section, Section::Alerts, "at {width}");
-        press(&mut rt, Key::End);
-        assert_eq!(rt.state.settings_section, Section::About, "at {width}");
-        assert!(element(&rt, &Section::About.nav_key()).focused);
-        press(&mut rt, Key::Home);
-        assert_eq!(rt.state.settings_section, Section::Appearance, "at {width}");
-
-        let mut stops = Vec::new();
-        while !element(&rt, "theme/System").focused && stops.len() < 4 {
-            press(&mut rt, Key::Tab);
-            stops.push(rt.elements().into_iter().find(|e| e.focused).and_then(|e| e.key));
-        }
-        let close = Some("settings-close".to_owned());
-        let expected =
-            if width > 640.0 { vec![close, Some("theme/System".into())] } else { vec![Some("theme/System".into())] };
-        assert_eq!(stops, expected, "Tab leaves the categories for the pane at {width}");
-        press(&mut rt, Key::Right);
-        assert_eq!(rt.state.prefs.values.theme, ColorScheme::Light, "arrows pick a theme at {width}");
-
-        press(&mut rt, Key::Escape);
-        assert_eq!(rt.state.page, Page::Accounts);
-        assert!(element(&rt, "open-settings").focused);
+        assert_eq!(rt.state.prefs.values.theme, ColorScheme::Light, "arrows pick a theme");
+        press(&mut rt, Key::Tab);
+        assert!(element(&rt, "colored-ranks").focused);
+        press(&mut rt, Key::Text(" ".into()));
+        assert!(rt.state.prefs.values.colored_rank_text);
+        tap(&mut rt, "open-advanced");
+        assert_eq!(rt.state.page, Page::Advanced, "reachable at {w}x{h}");
     }
+}
+
+#[test]
+fn wins_and_losses_show_on_cards_only_when_asked() {
+    let mut rt = runtime(860.0);
+    assert!(rt.find("record").is_none());
+    open_menu(&mut rt);
+    tap(&mut rt, "show-record");
+    press(&mut rt, Key::Escape);
+    assert!(shows(&rt, "134W 105L (56%)"));
+    let unranked = rt.state.accounts.iter().filter(|a| a.record_text().is_empty()).count();
+    assert!(unranked > 0);
+    let records = rt.elements().into_iter().filter(|e| e.key.as_deref() == Some("record")).count();
+    assert_eq!(records, rt.state.accounts.len() - unranked, "accounts without games stay plain");
 }
 
 #[test]
@@ -348,7 +314,7 @@ fn theme_changes_apply_live_save_and_keep_the_list() {
     assert_eq!(rt.state.prefs.raw(Pref::Theme).and_then(|v| v.as_str().map(str::to_owned)).as_deref(), Some("light"));
     assert_eq!(fill(&mut rt, "root"), Theme::light().bg);
 
-    tap(&mut rt, "settings-close");
+    press(&mut rt, Key::Escape);
     assert_eq!(fill(&mut rt, "account/demo-5"), Theme::light().surface_selected);
     assert_eq!(rt.state.region.as_deref(), Some("KR"));
     assert_eq!(target_title(&rt).as_deref(), Some("Northwind"));
@@ -377,7 +343,8 @@ fn colored_rank_text_follows_the_tier() {
     tap(&mut rt, "open-settings");
     tap(&mut rt, "colored-ranks");
     assert!(rt.state.prefs.values.colored_rank_text);
-    tap(&mut rt, "settings-close");
+    press(&mut rt, Key::Escape);
+    rt.frame(1.0);
     let inks = rank_ink(&rt);
     assert!(inks.contains(&Theme::dark().rank_text(Some(Tier::Master), true)));
     assert!(inks.contains(&Theme::dark().rank_text(Some(Tier::Diamond), true)));
@@ -471,7 +438,7 @@ fn never_synced_accounts_say_so_and_an_idle_footer_is_omitted() {
 #[test]
 fn toggles_and_the_launch_target_save_one_by_one() {
     let mut rt = runtime(860.0);
-    open_section(&mut rt, Section::Clients);
+    open_menu(&mut rt);
     tap(&mut rt, "auto-sync");
     tap(&mut rt, "launch/Riot Client only");
     let p = &rt.state.prefs.values;
@@ -484,7 +451,7 @@ fn toggles_and_the_launch_target_save_one_by_one() {
 #[test]
 fn a_path_override_must_name_the_client() {
     let mut rt = runtime(860.0);
-    open_section(&mut rt, Section::Clients);
+    open_advanced(&mut rt);
     tap(&mut rt, "riot-path");
     type_text(&mut rt, r"Z:\nowhere\Riot Client");
     tap(&mut rt, "riot-path/save");
@@ -492,10 +459,43 @@ fn a_path_override_must_name_the_client() {
     assert_eq!(rt.state.prefs.values.riot_client_path, None);
     assert!(shows(&rt, paths::RIOT_PATH_ERROR));
 
-    rt.update(|s, _| s.league_path = TextEdit::new("  "));
-    tap(&mut rt, "league-path/save");
-    assert_eq!(rt.state.league_notice, Some(Notice::Saved), "an empty override clears it");
+    assert!(rt.find("league-path/save").is_none(), "nothing typed, nothing to save");
+    rt.update(|s, _| {
+        s.prefs.values.league_client_path = Some(r"Z:\nowhere\League".into());
+        s.league_path = TextEdit::new(r"Z:\nowhere\League");
+    });
+    settle(&mut rt);
+    tap(&mut rt, "league-path/clear");
+    assert_eq!(rt.state.league_notice, Some(Notice::Saved));
     assert_eq!(rt.state.prefs.values.league_client_path, None);
+    assert!(rt.state.league_path.text.is_empty());
+}
+
+#[test]
+fn a_picked_folder_is_checked_and_saved_at_once() {
+    let dir = std::env::temp_dir().join(format!("switcher-pick-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut rt = runtime(860.0);
+    open_advanced(&mut rt);
+
+    tap(&mut rt, "league-path/choose");
+    rt.resolve_file_dialog(None).unwrap();
+    settle(&mut rt);
+    assert_eq!(rt.state.league_notice, None, "cancelling changes nothing");
+
+    tap(&mut rt, "league-path/choose");
+    rt.resolve_file_dialog(Some(dir.clone())).unwrap();
+    settle(&mut rt);
+    assert_eq!(rt.state.league_notice, Some(Notice::Error(paths::LEAGUE_PATH_ERROR.into())));
+    assert_eq!(rt.state.prefs.values.league_client_path, None);
+
+    std::fs::write(dir.join(paths::LEAGUE_CLIENT_EXE), "").unwrap();
+    tap(&mut rt, "league-path/choose");
+    rt.resolve_file_dialog(Some(dir.clone())).unwrap();
+    settle(&mut rt);
+    assert_eq!(rt.state.league_notice, Some(Notice::Saved));
+    assert_eq!(rt.state.prefs.values.league_client_path.as_deref(), dir.to_str());
+    std::fs::remove_dir_all(&dir).ok();
 }
 
 fn with_recorder() -> (State, Rc<Recorder>) {
@@ -513,7 +513,7 @@ fn decay_alerts_set_up_only_when_asked_and_test_on_demand() {
     run_poll(&mut rt);
     assert_eq!(*recorder.set_ups.borrow(), 0, "nothing registers at startup");
 
-    open_section(&mut rt, Section::Alerts);
+    open_menu(&mut rt);
     tap(&mut rt, "decay-alerts");
     assert!(rt.state.prefs.values.decay_alerts);
     assert_eq!(*recorder.set_ups.borrow(), 1);
@@ -526,7 +526,7 @@ fn decay_alerts_set_up_only_when_asked_and_test_on_demand() {
     let posted = recorder.posted.borrow();
     assert_eq!(posted.as_slice(), [Toast::test()]);
     assert_eq!(rt.state.prefs.values.last_decay_alert, None, "a test doesn't count toward the daily limit");
-    assert!(element(&rt, "test-status").text.unwrap().starts_with("Test notification sent"));
+    assert!(element(&rt, "test-status").text.unwrap().starts_with("Test sent"));
 }
 
 #[test]
@@ -564,7 +564,7 @@ fn updates_reach_github_only_when_asked() {
     ]));
     let services = Services { transport: github.clone(), ..Services::offline() };
     let mut rt = runtime_at(State::with(SystemTime::now(), TimeZone::system(), services), 860.0, 640.0);
-    open_section(&mut rt, Section::About);
+    open_advanced(&mut rt);
     run_poll(&mut rt);
     assert!(github.paths().is_empty(), "opening settings sends nothing");
     assert!(shows(&rt, updates::IDLE));
@@ -586,7 +586,7 @@ fn the_api_key_lives_in_the_credential_store_only() {
     land(&mut rt);
     assert_eq!(rt.state.key_status, KeyStatus::Missing);
 
-    open_section(&mut rt, Section::RiotApi);
+    open_advanced(&mut rt);
     assert!(element(&rt, "api-key/save").disabled, "nothing to save yet");
     tap(&mut rt, "api-key");
     type_text(&mut rt, "RGAPI-secret-123");
@@ -632,7 +632,7 @@ fn the_titlebar_drags_and_double_clicks_like_a_native_one() {
     let tag = rt.find("demo-tag").unwrap();
     assert!(tag.0 < 860.0 - 138.0, "the caption buttons keep their space");
     tap(&mut rt, "open-settings");
-    assert!(rt.find("settings-close").is_some(), "the settings button is not part of the drag band");
+    assert!(rt.find("settings-menu").is_some(), "the settings button is not part of the drag band");
 }
 
 #[test]
@@ -1036,8 +1036,8 @@ mod switching {
         assert_eq!(fake.starts(), 0);
 
         tap(&mut rt, "switch/settings");
-        assert_eq!(rt.state.page, Page::Settings);
-        assert_eq!(rt.state.settings_section, Section::Clients);
+        assert_eq!(rt.state.page, Page::Advanced);
+        assert!(element(&rt, "riot-path").focused, "straight to the setting that needs fixing");
         press(&mut rt, Key::Escape);
         assert!(rt.state.switcher.flow().is_some(), "the switch waits behind settings");
     }
@@ -1566,7 +1566,7 @@ mod switching {
             let mut rt = runtime_at(State::with(SystemTime::now(), TimeZone::system(), services), 860.0, 640.0);
             rt.update(|s, _| s.read_startup());
             land(&mut rt);
-            open_section(&mut rt, Section::Clients);
+            open_menu(&mut rt);
             rt
         };
         let mut rt = open(startup(false));
@@ -1580,7 +1580,7 @@ mod switching {
         let mut rt = open(startup(true));
         tap(&mut rt, "start-with-windows");
         land(&mut rt);
-        assert!(element(&rt, "startup-problem").text.unwrap().contains("Task Manager"));
+        assert!(element(&rt, "startup-problem/text").text.unwrap().contains("Task Manager"));
     }
 
     #[test]

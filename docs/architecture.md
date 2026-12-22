@@ -65,7 +65,7 @@ Riot Client keeps a "Stay signed in" sign-in in `%LOCALAPPDATA%\Riot Games\Riot 
 
 `riot/mod.rs` does the switching. `riot/tests.rs` covers every case on a fake host with a virtual clock, plus a proptest over saved sign-ins, the live file, what Riot writes while closing, consent and file locks.
 
-- **Switch** (a profile with a saved sign-in): checks the saved sign-in, finds Riot Client and checks for a running match first. Then it saves the live sign-in against whichever profile its PUUID names (else the profile last switched to, but only if its own sign-in or record carries the same PUUID), closes the nine Riot and League processes in this Windows session (window close first, then `taskkill /F` after 3 s, giving up after 10 s), reads the file again once no program has it open, saves anything Riot refreshed while closing, writes the target's sign-in back and starts `RiotClientServices.exe` with the **Launch after switch** setting. The account is marked as last switched to, with its PUUID.
+- **Switch** (a profile with a saved sign-in): checks the saved sign-in, finds Riot Client and checks for a running match first. Then it saves the live sign-in against whichever profile its PUUID names (else the profile last switched to, but only if its own sign-in or record carries the same PUUID), closes the nine Riot and League processes in this Windows session (window close first, then `taskkill /F` after 3 s, giving up after 10 s), reads the file again once no program has it open, saves anything Riot refreshed while closing, writes the target's sign-in back and starts `RiotClientServices.exe` with the **Open after a switch** setting. The account is marked as last switched to, with its PUUID.
 - **Sign in** (a profile without one): the same saving and closing, then it clears the sign-in file and its `.bak` and starts Riot Client on its sign-in screen. Signing out inside Riot Client would end the outgoing account's saved sign-in, so the app never asks for that. Once the person signs in with "Stay signed in" and confirms the account, the sign-in is saved, unless its PUUID belongs to another profile.
 - **Questions** stop the switch before anything is closed or written: a running match (**Close game and switch**), a signed-in account no profile has saved (**Switch anyway**, bound to that account's PUUID), or the target already signed in (**Restart**). A sign-in is never filed under a profile that can't be shown to own it, and a saved sign-in whose PUUID contradicts its profile is not restored. **Cancel** changes nothing, and isn't offered while files are changing.
 - A failed restore offers **Try again**, **Sign in again** (for a saved sign-in Riot no longer accepts) and **Open settings**.
@@ -88,21 +88,20 @@ Profile icons come from Data Dragon (`ddragon.leagueoflegends.com`). They are ca
 
 ## Settings
 
-**Settings** opens a full page in place of the list. Its categories sit in a sidebar, grouped under **App settings** (Appearance, Riot Client & League, Decay alerts) and **Advanced** (Riot API, About & updates), and the pane beside it shows one category at a time. Arrow keys, Home and End move through the categories and open each one; Tab moves on into the pane. A new category starts at its top, and settings reopen on the last category shown.
-
-The round close button at the top right, or Escape from anywhere on the page, returns to the list. The list keeps its search, region filter, sort, selection and scroll position, and focus returns to the Settings button. The pane scrolls under a fixed header, so the close button stays in reach. Below 640 points wide the sidebar becomes a wrapping strip of short tabs under the header, so a 420 by 400 window still shows every category and the close button.
+The gear opens a quick menu over the list with the everyday switches. A press outside it, the gear or Escape closes it, and the press does nothing else. On a short window the menu scrolls. **Advanced** at its foot opens a page for the client locations, the Riot API key and updates. The back arrow or Escape returns to the list, which keeps its search, region filter, sort, selection and scroll position. Focus returns to the gear either way.
 
 | Setting | Behaviour |
 | --- | --- |
-| Theme | System, Light or Dark, each shown as a small picture of the window. Applies at once. |
-| Color rank text by tier | Colours the rank line by tier. |
-| Launch after switch | League of Legends or Riot Client only. Used when a switch starts Riot Client. |
-| Riot Client and League Client paths | Optional overrides: a local drive path to `RiotClientServices.exe` or `LeagueClient.exe`, or the folder that holds it. An empty value clears the override. When it is empty, a switch finds Riot Client from `RiotClientInstalls.json` and the default `X:\\Riot Games\\Riot Client` folders. Syncing finds League Client's lockfile through the League Client path. |
+| Theme | System, Light or Dark. Applies at once. |
+| Color ranks by tier | Off by default. Colours the rank line by tier. |
+| Show wins and losses | Off by default. Adds the Solo/Duo record and win rate under the rank. When off, it is in the rank's tooltip. |
+| Open after a switch | League of Legends or Riot Client only. Used when a switch starts Riot Client. |
+| Riot Client program and League of Legends folder | On the Advanced page. Optional overrides, typed or chosen with the Windows file picker: a local drive path to `RiotClientServices.exe` or `LeagueClient.exe`, or the folder that holds it. An empty value clears the override. When it is empty, a switch finds Riot Client from `RiotClientInstalls.json` and the default `X:\\Riot Games\\Riot Client` folders. Syncing finds League Client's lockfile through the League Client path. |
 | Sync the signed-in account | On by default. See [Syncing](#syncing). |
-| Keep running in the tray when closed | Off by default. See [Tray](#tray). |
+| Keep running when closed | Off by default. See [Tray](#tray). |
 | Start with Windows | Off by default. Windows holds this one, not `prefs.json`. See [Tray](#tray). |
-| Decay alerts | Off by default. See below. |
-| Riot API key | Optional. See below. |
+| Solo/Duo decay reminders | Off by default. See below. |
+| Riot API key | On the Advanced page. Optional. See below. |
 
 Each setting saves on its own as soon as it changes, to `%APPDATA%\LeagueAccountSwitcher\prefs.json` through `rune::prefs`. The write is atomic. If it fails, the app shows the error and keeps the last saved value. If one value in the file can't be read, only that setting falls back to its default.
 
@@ -110,13 +109,13 @@ Each setting saves on its own as soon as it changes, to `%APPDATA%\LeagueAccount
 
 The tray icon is there while the app runs. A click opens the window. Its menu opens the window, switches to one of the 20 accounts used last, with the current one checked, or exits. Switching opens the window too, since a switch may ask a question. `sync_tray` hands the tray a new menu only when something in it changed.
 
-With **Keep running in the tray when closed** on, closing the window hides it, and syncing and decay alerts carry on. Neither closing nor **Exit** quits while a sign-in is being changed. If the tray icon can't be set up, closing always quits, so the window can't be lost.
+With **Keep running when closed** on, closing the window hides it, and syncing and decay alerts carry on. Neither closing nor **Exit** quits while a sign-in is being changed. If the tray icon can't be set up, closing always quits, so the window can't be lost.
 
-**Start with Windows** adds the app to this user's `Run` registry key with `--tray`, which starts it without a window. The switch shows what Windows says. If the person turned the app off in Task Manager, only they can turn it back on, and the page says so. A release build rewrites its own entry at launch, so it follows the app to a new folder.
+**Start with Windows** adds the app to this user's `Run` registry key with `--tray`, which starts it without a window. The switch shows what Windows says. If the person turned the app off in Task Manager, only they can turn it back on, and the menu says so. A release build rewrites its own entry at launch, so it follows the app to a new folder.
 
 ### Decay alerts
 
-Turning on decay alerts registers the app with Windows notifications (an AppUserModelID under `HKCU\Software\Classes\AppUserModelId`). **Send test notification** registers it too, then posts one silent toast. Nothing is registered before either.
+Turning on decay alerts registers the app with Windows notifications (an AppUserModelID under `HKCU\Software\Classes\AppUserModelId`). **Send a test** registers it too, then posts one silent toast. Nothing is registered before either.
 
 While alerts are on and the list holds saved accounts, the app checks once an hour. It sends one silent, grouped notification when any account is 0 to 2 days from Solo/Duo decay, and at most one every 24 hours. The rule lives in `switcher_core::reminder`. It uses the rank last synced for each profile. Demo accounts never count.
 

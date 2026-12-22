@@ -12,9 +12,8 @@ pub trait Launcher: Send + Sync {
     fn start(&self, exe: &Path, target: LaunchTarget) -> Result<(), String>;
 }
 
-pub const NOT_FOUND: &str =
-    "Couldn't find Riot Client. Install it, or set its path in Settings under Riot Client & League.";
-pub const BAD_OVERRIDE: &str = "The Riot Client path in Settings no longer points to RiotClientServices.exe. Fix or clear it in Settings under Riot Client & League.";
+pub const NOT_FOUND: &str = "Couldn't find Riot Client. Install it, or choose it in Settings, under Advanced.";
+pub const BAD_OVERRIDE: &str = "The Riot Client path in Settings no longer points to RiotClientServices.exe. Choose it again in Settings, under Advanced.";
 
 pub fn arguments(target: LaunchTarget) -> &'static [&'static str] {
     match target {

@@ -251,34 +251,37 @@ pub(crate) const SCENES: &[Scene] = &[
         s.prefs.update(Pref::ColoredRankText, |p| p.colored_rank_text = true).ok();
         s.sort = SortOrder::Rank;
     }),
+    ("record", |s| {
+        s.load_demo();
+        s.prefs.values.show_record = true;
+        s.prefs.values.colored_rank_text = true;
+    }),
     ("settings", |s| {
         s.load_demo();
-        s.region = Some("EUW".into());
-        s.open_settings();
-    }),
-    ("settings-clients", |s| {
-        s.open_settings();
-        s.settings_section = Section::Clients;
-        s.prefs.update(Pref::LaunchTarget, |p| p.launch_target = prefs::LaunchTarget::RiotClient).ok();
-        s.riot_path = TextEdit::new(r"D:\Games\Riot Client");
-        s.riot_notice = Some(Notice::Error(paths::RIOT_PATH_ERROR.into()));
-        s.league_notice = Some(Notice::Saved);
-    }),
-    ("settings-alerts", |s| {
-        s.open_settings();
-        s.settings_section = Section::Alerts;
-        s.prefs.update(Pref::DecayAlerts, |p| p.decay_alerts = true).ok();
-        s.notify = NotifyStatus::Ready;
+        s.menu_open = true;
+        s.prefs.values.decay_alerts = true;
         s.test_notice = Some(Notice::Saved);
     }),
-    ("settings-api", |s| {
-        s.open_settings();
-        s.settings_section = Section::RiotApi;
-        s.key_status = KeyStatus::Saved;
+    ("settings-errors", |s| {
+        s.load_demo();
+        s.menu_open = true;
+        s.prefs.values.decay_alerts = true;
+        s.save_error = Some("Couldn't save the theme: access is denied.".into());
+        s.notify = NotifyStatus::Failed("Windows notifications aren't available here.".into());
+        s.startup_status = tray::StartupStatus::Blocked;
     }),
-    ("settings-about", |s| {
-        s.open_settings();
-        s.settings_section = Section::About;
+    ("advanced", |s| {
+        s.page = Page::Advanced;
+        s.key_status = KeyStatus::Missing;
+    }),
+    ("advanced-filled", |s| {
+        s.page = Page::Advanced;
+        s.riot_path = TextEdit::new(r"D:\Games\Riot Client");
+        s.riot_notice = Some(Notice::Error(paths::RIOT_PATH_ERROR.into()));
+        s.prefs.values.league_client_path = Some(r"D:\Games\League of Legends".into());
+        s.league_path = TextEdit::new(r"D:\Games\League of Legends");
+        s.league_notice = Some(Notice::Saved);
+        s.key_status = KeyStatus::Saved;
         s.update = UpdateResult {
             message: "Update available: v2.4.0 (1a2b3c4d).".into(),
             release_page: Some("https://github.com/lovelyheat/league-account-switcher/releases/tag/v2.4.0".into()),
@@ -288,12 +291,10 @@ pub(crate) const SCENES: &[Scene] = &[
             ),
         };
     }),
-    ("settings-errors", |s| {
-        s.open_settings();
-        s.settings_section = Section::Alerts;
-        s.save_error = Some("Couldn't save the theme: access is denied.".into());
+    ("advanced-errors", |s| {
+        s.page = Page::Advanced;
+        s.save_error = Some("Couldn't save the Riot Client path: access is denied.".into());
         s.key_status = KeyStatus::Failed("Couldn't save the key: the store stayed locked.".into());
-        s.notify = NotifyStatus::Failed("Windows notifications aren't available here.".into());
         s.update = UpdateResult::new("Couldn't reach GitHub. Check your connection and try again.");
     }),
 ];

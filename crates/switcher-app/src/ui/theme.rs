@@ -7,9 +7,6 @@ use switcher_core::{Severity, Tier};
 pub struct Theme {
     pub dark: bool,
     pub bg: Color,
-    pub sidebar: Color,
-    pub nav_hover: Color,
-    pub nav_active: Color,
     pub titlebar: Color,
     pub surface: Color,
     pub surface_selected: Color,
@@ -51,9 +48,6 @@ impl Theme {
         Theme {
             dark: true,
             bg: c("#161718"),
-            sidebar: c("#161718"),
-            nav_hover: c("#232427"),
-            nav_active: c("#2D2F33"),
             titlebar: c("#121314"),
             surface: c("#1E1F21"),
             surface_selected: c("#1D2330"),
@@ -82,9 +76,6 @@ impl Theme {
         Theme {
             dark: false,
             bg: c("#F5F6F7"),
-            sidebar: c("#F2F3F5"),
-            nav_hover: c("#E8EAED"),
-            nav_active: c("#DEE1E5"),
             titlebar: c("#EBEDEF"),
             surface: c("#FFFFFF"),
             surface_selected: c("#F0F5FD"),

@@ -10,12 +10,12 @@ use switcher_core::profile;
 use switcher_core::switch::{Ask, Begin, Mode, Outcome, Step};
 use switcher_core::{Account, AccountId, list};
 
+use crate::State;
 use crate::riot;
 use crate::ui::controls::{self, Tone, button};
 use crate::ui::glyphs;
 use crate::ui::theme::Theme;
 use crate::ui::typeface::{BODY, CAPTION, LABEL, NAME, SMALL};
-use crate::{Page, State};
 
 pub const PANEL: &str = "switch-panel";
 
@@ -362,9 +362,7 @@ impl State {
     }
 
     pub fn open_clients_settings(&mut self, tx: &mut Tx) {
-        self.page = Page::Settings;
-        self.settings_section = crate::settings::Section::Clients;
-        tx.focus(self.settings_section.nav_key(), false);
+        self.open_advanced("riot-path", tx);
     }
 }
 

@@ -1,4 +1,4 @@
-//! League Account Switcher: the account list and its settings page. It keeps saved profiles, their
+//! League Account Switcher: the account list and its settings. It keeps saved profiles, their
 //! encrypted Riot sign-ins and its own preferences apart from the earlier Windows app's files, switches
 //! Riot Client between saved sign-ins in one click, keeps an optional Riot API key in Windows
 //! Credential Manager, posts notifications only after the person sets them up, and reaches
@@ -54,7 +54,6 @@ use launcher::Launcher;
 use paths::Client;
 use prefs::{Pref, PrefStore};
 use sessions::SessionStore;
-use settings::Section;
 use store::ProfileStore;
 use switching::ListNotice;
 use theme::Theme;
@@ -74,7 +73,7 @@ const SYNC_WAKE: rune::WakeKey = rune::WakeKey::new(2);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
     Accounts,
-    Settings,
+    Advanced,
 }
 
 /// Whether a path field's last save worked.
@@ -192,7 +191,7 @@ struct State {
     /// An account whose Switch was pressed while another switch was open.
     busy_with: Option<AccountId>,
     switch_error: Option<String>,
-    settings_section: Section,
+    menu_open: bool,
     prefs: PrefStore,
     save_error: Option<String>,
     riot_path: TextEdit,
@@ -271,7 +270,7 @@ impl State {
             switch_job: Latest::default(),
             busy_with: None,
             switch_error: None,
-            settings_section: Section::Appearance,
+            menu_open: false,
             riot_path: path(&values.riot_client_path),
             league_path: path(&values.league_client_path),
             prefs: services.prefs,
@@ -377,6 +376,10 @@ impl State {
                 Client::League => self.league_path = shown,
             }
         }
+        self.path_notice(client, notice);
+    }
+
+    fn path_notice(&mut self, client: Client, notice: Notice) {
         match client {
             Client::Riot => self.riot_notice = Some(notice),
             Client::League => self.league_notice = Some(notice),
@@ -457,22 +460,11 @@ impl State {
         self.update_job.request((), move |()| updates::check(&*transport, updates::build_commit()));
     }
 
-    fn open_settings(&mut self) {
-        self.page = Page::Settings;
-    }
-
-    fn show_section(&mut self, section: Section, tx: &mut Tx) {
-        if self.settings_section != section {
-            self.settings_section = section;
-            tx.scroll_to_instant(settings::SCROLL, 0.0, 0.0);
-        }
-    }
-
     /// Back to the list as it was left, with focus on the button that opened settings. `ring`
     /// shows the focus ring, for a return by keyboard.
     fn close_settings(&mut self, tx: &mut Tx, ring: bool) {
         self.page = Page::Accounts;
-        tx.focus("open-settings", ring);
+        tx.focus(settings::GEAR, ring);
     }
 }
 
@@ -546,18 +538,20 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     if let Some(at) = tomorrow {
         cx.wake_at_wall_time(at);
     }
-    let settings_open = s.page == Page::Settings;
+    let advanced = s.page == Page::Advanced;
     let mut root = col().key("root").w_full().h_full().fill(t.bg).child(titlebar(s, t, cx.chrome_insets())).child(
         col()
             .w_full()
             .grow(1.0)
             .min_h(0.0)
             .items_center()
-            .hidden(settings_open)
+            .hidden(advanced)
             .child(accounts_page(s, t, today, switching::unix(cx.wall_time()), cx.window_size()).max_w(1080.0)),
     );
-    if settings_open {
-        root = root.child(settings::page(s, t, cx.window_size().0));
+    if advanced {
+        root = root.child(settings::advanced(s, t));
+    } else if s.menu_open {
+        root = root.child(settings::menu(s, t));
     }
     root
 }
@@ -578,6 +572,7 @@ fn titlebar(s: &State, t: &Theme, insets: rune::ChromeInsets) -> El {
         .fill(t.titlebar)
         .border_sides([0.0, 0.0, 1.0, 0.0], t.line)
         .window_drag()
+        .modal_exempt(true)
         .child(icon)
         .child(text(alerts::APP_NAME).font(APP_NAME).color(t.text_dim).truncate().shrink());
     if s.accounts_are_demo {

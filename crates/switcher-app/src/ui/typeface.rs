@@ -10,12 +10,8 @@ pub const FAMILY: &str = "DM Sans";
 pub const FONT: &[u8] = include_bytes!("../../assets/fonts/DMSans-Variable.ttf");
 
 pub const DISPLAY: TextStyle = TextStyle::new(22.0, 600.0).lh(28.0).tracking(-0.2);
-pub const TITLE: TextStyle = TextStyle::new(19.0, 600.0).lh(25.0).tracking(-0.1);
-pub const SECTION: TextStyle = TextStyle::new(16.0, 600.0).lh(21.0);
-pub const GROUP: TextStyle = TextStyle::new(11.5, 600.0).lh(15.0).tracking(0.5);
 pub const APP_NAME: TextStyle = TextStyle::new(13.0, 500.0).lh(17.0);
 pub const NAME: TextStyle = TextStyle::new(15.0, 550.0).lh(20.0);
-pub const NAV: TextStyle = TextStyle::new(14.5, 500.0).lh(19.0);
 pub const BODY: TextStyle = TextStyle::new(14.0, 400.0).lh(20.0);
 pub const LABEL: TextStyle = TextStyle::new(15.0, 500.0).lh(20.0);
 pub const CAPTION: TextStyle = TextStyle::new(13.5, 400.0).lh(19.0);
