@@ -365,7 +365,7 @@ fn found_card(c: &Candidate, s: &State, t: &Theme) -> El {
         details = details.child(controls::flag(flag));
     }
     if !facts.is_empty() {
-        details = details.child(text(facts.join(" · ")).font(SMALL).color(t.text_dim).wrap());
+        details = details.child(text(facts.join(" · ")).font(SMALL).color(t.text_dim).wrap().shrink());
     }
     col()
         .key("add/found")

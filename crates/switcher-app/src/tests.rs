@@ -159,6 +159,17 @@ fn nickname_edits_follow_sort_and_end_when_the_card_disappears() {
 }
 
 #[test]
+fn rename_at_the_minimum_size_keeps_keyboard_focus_on_screen() {
+    let mut rt = runtime_at(offline(), 380., 360.);
+    tap(&mut rt, "rename/demo-3");
+    let field = element(&rt, "rename/demo-3/field");
+    assert!(field.focused && visible(&rt, "rename/demo-3/field"));
+    assert!(field.accessible_name.unwrap().contains("Velvet Hour"));
+    press(&mut rt, Key::Escape);
+    assert!(element(&rt, "rename/demo-3").focused && visible(&rt, "rename/demo-3"));
+}
+
+#[test]
 fn typing_in_search_filters_the_list() {
     let mut rt = runtime(860.0);
     tap(&mut rt, "search");
@@ -373,6 +384,23 @@ fn colored_rank_text_follows_the_tier() {
     assert!(!inks.contains(&Theme::dark().text));
 }
 
+const WINDOW_SIZES: &[(f32, f32)] = &[
+    (380., 360.),
+    (420., 500.),
+    (480., 640.),
+    (640., 480.),
+    (683., 384.),
+    (699., 559.),
+    (700., 560.),
+    (860., 660.),
+    (911., 512.),
+    (1024., 768.),
+    (1280., 720.),
+    (1920., 1080.),
+    (2560., 1440.),
+    (400., 1000.),
+];
+
 #[test]
 fn cards_keep_region_and_record_and_stay_inside_themselves_at_every_width() {
     let within = |inner: [f32; 4], outer: [f32; 4]| {
@@ -384,13 +412,13 @@ fn cards_keep_region_and_record_and_stay_inside_themselves_at_every_width() {
     let apart = |a: [f32; 4], b: [f32; 4]| {
         a[0] + a[2] <= b[0] + 0.5 || b[0] + b[2] <= a[0] + 0.5 || a[1] + a[3] <= b[1] + 0.5 || b[1] + b[3] <= a[1] + 0.5
     };
-    for width in [380.0, 420.0, 860.0] {
+    for &(width, height) in WINDOW_SIZES {
         let mut state = offline();
         // The longest Riot ID under a nickname: only the Riot ID may give way.
         state.accounts[0].game_name = "Wwwwwwwwwwwwwwww".into();
         state.accounts[0].tag_line = "WWWWW".into();
         state.accounts[0].alias = Some("Smurf with a long nick".into());
-        let rt = runtime_at(state, width, 640.0);
+        let rt = runtime_at(state, width, height);
         let els = rt.elements();
         for a in &rt.state.accounts {
             let path = format!("#!account%2F{}", a.id.0);
@@ -402,8 +430,15 @@ fn cards_keep_region_and_record_and_stay_inside_themselves_at_every_width() {
                 assert!(within(e.rect, card.rect), "{} escapes {at}", e.path);
             }
             let rank = keyed("rank").unwrap();
-            for action in ["switch", "rename", "remove"].map(|k| format!("{k}/{}", a.id.0)) {
-                assert!(apart(keyed(&action).unwrap().rect, rank.rect), "{action} overlaps the rank {at}");
+            let actions = ["switch", "rename", "remove"].map(|k| format!("{k}/{}", a.id.0));
+            for (i, action) in actions.iter().enumerate() {
+                for other in &actions[..i] {
+                    assert!(
+                        apart(keyed(action).unwrap().rect, keyed(other).unwrap().rect),
+                        "{action} overlaps {other} at {at}"
+                    );
+                }
+                assert!(apart(keyed(action).unwrap().rect, rank.rect), "{action} overlaps the rank {at}");
             }
             let spoken = rank.accessible_name.clone().unwrap_or_default();
             assert!(spoken.starts_with("Solo/Duo: ") && spoken.contains(&a.record_text()), "{spoken}");
@@ -601,13 +636,42 @@ fn the_titlebar_drags_and_double_clicks_like_a_native_one() {
 }
 
 #[test]
-fn every_scene_renders_at_desktop_and_small_sizes() {
+fn scene_controls_fit_and_can_be_scrolled_into_view() {
     for &(name, scene) in SCENES {
-        for (w, h) in [(860.0, 660.0), (420.0, 400.0)] {
+        for &(w, h) in WINDOW_SIZES {
             let mut state = fresh();
             scene(&mut state);
-            let rt = runtime_at(state, w, h);
-            assert!(rt.find("titlebar").is_some(), "{name} at {w}x{h}");
+            let mut rt = runtime_at(state, w, h);
+            let at = format!("{name} at {w}x{h}");
+            assert!(rt.find("titlebar").is_some(), "{at}");
+            let elements = rt.elements();
+            let controls = elements.iter().filter(|e| e.focusable && e.rect[2] > 0.0 && !e.inert).collect::<Vec<_>>();
+            for (i, e) in controls.iter().enumerate() {
+                let [x, _, width, height] = e.rect;
+                assert!(x >= -0.5 && x + width <= w + 0.5, "{} outside {at}: {:?}", e.path, e.rect);
+                for other in &controls[..i] {
+                    let [x, y, width, height] = e.visible;
+                    let [ox, oy, ow, oh] = other.visible;
+                    if height == 0.0 || oh == 0.0 {
+                        continue;
+                    }
+                    assert!(
+                        x + width <= ox + 0.5 || ox + ow <= x + 0.5 || y + height <= oy + 0.5 || oy + oh <= y + 0.5,
+                        "{} overlaps {} in {at}",
+                        e.path,
+                        other.path
+                    );
+                }
+                let Some(key) = &e.key else { continue };
+                if e.visible[3] < height {
+                    rt.update(|_, tx| {
+                        tx.instant();
+                        tx.scroll_center(key.clone());
+                    });
+                    settle(&mut rt);
+                    assert!(visible(&rt, key), "{key} unreachable in {at}");
+                }
+            }
         }
     }
 }

@@ -65,9 +65,9 @@ use updates::UpdateResult;
 const TITLEBAR_H: f32 = 38.0;
 /// Below this window height the header and filters scroll with the list.
 const COMPACT_H: f32 = 560.0;
-/// Below this width a card moves its trash button up beside the name, so the rank and the switch
+/// Below this width a card moves its edit and remove buttons up beside the name, so the rank and the switch
 /// button still share a row.
-const NARROW_W: f32 = 460.0;
+const NARROW_W: f32 = 700.0;
 const DECAY_WAKE: rune::WakeKey = rune::WakeKey::new(1);
 const SYNC_WAKE: rune::WakeKey = rune::WakeKey::new(2);
 
@@ -547,13 +547,15 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         cx.wake_at_wall_time(at);
     }
     let settings_open = s.page == Page::Settings;
-    let mut root = col()
-        .key("root")
-        .w_full()
-        .h_full()
-        .fill(t.bg)
-        .child(titlebar(s, t, cx.chrome_insets()))
-        .child(accounts_page(s, t, today, switching::unix(cx.wall_time()), cx.window_size()).hidden(settings_open));
+    let mut root = col().key("root").w_full().h_full().fill(t.bg).child(titlebar(s, t, cx.chrome_insets())).child(
+        col()
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .items_center()
+            .hidden(settings_open)
+            .child(accounts_page(s, t, today, switching::unix(cx.wall_time()), cx.window_size()).max_w(1080.0)),
+    );
     if settings_open {
         root = root.child(settings::page(s, t, cx.window_size().0));
     }

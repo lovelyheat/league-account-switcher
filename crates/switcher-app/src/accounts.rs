@@ -3,7 +3,9 @@
 use super::*;
 
 pub(crate) fn accounts_page(s: &State, t: &Theme, today: Day, now: i64, (width, height): (f32, f32)) -> El {
-    let (compact, narrow) = (height < COMPACT_H, width < NARROW_W);
+    let narrow = width < NARROW_W;
+    let switching = s.switcher.flow().is_some();
+    let compact = height < COMPACT_H || (narrow && switching) || s.notice.is_some() || s.load_error.is_some();
     let shown = list::apply(&s.accounts, &s.query());
     let mut rows = col().w_full().gap(10.0);
     if s.add.open {
@@ -24,23 +26,36 @@ pub(crate) fn accounts_page(s: &State, t: &Theme, today: Day, now: i64, (width, 
         top.push(toolbar(s, t));
     }
     top.extend(switching::notice(s, t));
+    let mut footer = footer(s, t, &shown, now).filter(|_| !s.accounts.is_empty());
     let rows = rows.key("account-rows").role("list").label("Accounts").px(20.0).pb(16.0);
     let scroll = col().key("accounts").w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec { stick_bottom: false });
     // A short window scrolls the header and filters with the list, so the cards keep some room.
     let mut page = col().key("accounts-page").w_full().grow(1.0).min_h(0.0);
     page = if compact {
-        page.child(top.into_iter().fold(scroll, El::child).child(rows))
+        let mut scroll = top.into_iter().fold(scroll, El::child).child(rows);
+        if switching && let Some(status) = footer.take() {
+            scroll = scroll.child(status);
+        }
+        page.child(scroll)
     } else {
         top.into_iter().fold(page, El::child).child(scroll.child(rows))
     };
     if let Some(panel) = switching::switch_panel(s, t) {
-        page = page.child(panel);
+        // Keep the header actions reachable above a long prompt, plus filters and footer when pinned.
+        page = page.child(
+            col()
+                .key("switch-scroll")
+                .w_full()
+                .max_h(if compact { height - TITLEBAR_H - 54.0 } else { height - 380.0 })
+                .scroll(ScrollSpec { stick_bottom: false })
+                .scroll_edge_fade(10.0)
+                .child(panel),
+        );
     }
-    let page = match footer(s, t, &shown, now) {
-        Some(footer) if !s.accounts.is_empty() => page.child(footer),
-        _ => page,
-    };
-    if s.removing.is_some() || s.renaming.is_some() || s.add.open || s.switcher.flow().is_some() {
+    if let Some(footer) = footer {
+        page = page.child(footer);
+    }
+    if s.removing.is_some() || s.renaming.is_some() || s.add.open || switching {
         page.on_escape(State::escape_list)
     } else {
         page
@@ -48,7 +63,7 @@ pub(crate) fn accounts_page(s: &State, t: &Theme, today: Day, now: i64, (width, 
 }
 
 pub(crate) fn load_error(message: &str, t: &Theme) -> El {
-    row()
+    col()
         .key("load-error")
         .role("alert")
         .mx(20.0)
@@ -57,7 +72,7 @@ pub(crate) fn load_error(message: &str, t: &Theme) -> El {
         .py(10.0)
         .radius(10.0)
         .fill(t.severity(switcher_core::Severity::Urgent).0)
-        .child(text(message).font(BODY).color(t.error).wrap())
+        .child(text(message.replace('\\', "\\\u{200b}")).label(message).font(BODY).color(t.error).wrap())
 }
 
 pub(crate) fn header(s: &State, t: &Theme) -> El {
@@ -173,7 +188,7 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
         None => avatar.child(text(a.initial().unwrap_or_else(|| "?".into())).font(NAME).color(t.text_dim)),
     };
 
-    let mut name = row().gap(1.0).items_center().child(text(a.title()).font(NAME).color(t.text).truncate());
+    let mut name = row().gap(1.0).items_center().child(text(a.title()).font(NAME).color(t.text).truncate().shrink());
     if let Some(tag) = a.tag() {
         name = name.child(text(tag).font(BODY).color(t.text_dim));
     }
@@ -242,10 +257,9 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
     {
         emblem = emblem.pixels(image.pixels());
     }
-    // A fixed column lines ranks up across cards; it never truncates a rank.
     let ranked = row().gap(10.0).items_center().child(emblem).child(standing);
     // A fixed column lines ranks up across wide cards; it never truncates a rank.
-    let ranked = if narrow { ranked.grow(1.0) } else { ranked.w(220.0) };
+    let ranked = if narrow { ranked.grow(1.0).shrink().min_w(0.0) } else { ranked.w(220.0) };
 
     let switch_label = match (target, restorable) {
         (true, _) => "Switching…",
@@ -264,7 +278,7 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
         (false, true) => format!("Switch to {}", a.title()),
         (false, false) => format!("Sign in to {} and save it", a.title()),
     })
-    .w(if narrow { 88.0 } else { 104.0 })
+    .w(if narrow { 92.0 } else { 104.0 })
     .on_press(move |s: &mut State, tx: &mut Tx| s.start_switch(&id, tx));
     let rid = a.id.clone();
     let busy = target && s.switcher.is_working();

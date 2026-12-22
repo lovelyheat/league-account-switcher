@@ -495,7 +495,8 @@ pub fn switch_panel(s: &State, t: &Theme) -> Option<El> {
     if s.switcher.confirmable().is_some() {
         actions = actions
             .child(
-                button("switch/confirm", &format!("Yes, signed in as {who}"), Tone::Primary, true, t)
+                button("switch/confirm", "Confirm sign-in", Tone::Primary, true, t)
+                    .label(format!("Confirm sign-in as {who}"))
                     .on_press(|s: &mut State, tx: &mut Tx| s.confirm_switch(tx.wall_time(), tx)),
             )
             .child(

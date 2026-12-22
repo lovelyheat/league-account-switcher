@@ -87,6 +87,14 @@ pub(crate) fn add_scene(s: &mut State, name: &str, signed_in: bool, known: bool)
     s.add = AddFlow { open: true, seen: Some(seen), ..AddFlow::default() };
 }
 
+struct WaitingClient;
+
+impl live::Source for WaitingClient {
+    fn fetch(&self, _: Option<&str>, _: Day, _: i64) -> live::Live {
+        live::Live::default()
+    }
+}
+
 pub(crate) type Scene = (&'static str, fn(&mut State));
 
 pub(crate) const SCENES: &[Scene] = &[
@@ -94,6 +102,44 @@ pub(crate) const SCENES: &[Scene] = &[
     ("readme", readme),
     ("empty", |_| {}),
     ("profiles", sample_profiles),
+    ("add-unavailable", |s| s.add.open = true),
+    ("add-looking", |s| {
+        s.add.open = true;
+        s.live = Some(Arc::new(WaitingClient));
+    }),
+    ("add-idle", |s| add_scene(s, "", false, false)),
+    ("add-unnamed", |s| {
+        add_scene(s, "", false, false);
+        s.add.seen.as_mut().unwrap().file.has_session = true;
+    }),
+    ("add-unsaved", |s| {
+        add_scene(s, "Velvet Hour", true, false);
+        s.add.seen.as_mut().unwrap().file.has_session = false;
+    }),
+    ("add-working", |s| {
+        add_scene(s, "", false, false);
+        s.add.opening = adding::Opening::Working;
+    }),
+    ("add-failed", |s| {
+        add_scene(s, "", false, false);
+        s.add.opening = adding::Opening::Failed(launcher::NOT_FOUND.into());
+    }),
+    ("add-match", |s| {
+        add_scene(s, "", false, false);
+        s.add.opening = adding::Opening::Ask(switcher_core::Ask::CloseMatch);
+    }),
+    ("add-replace", |s| {
+        add_scene(s, "", false, false);
+        s.add.opening = adding::Opening::Ask(switcher_core::Ask::ReplaceUnsaved { puuid: None });
+    }),
+    ("add-restart", |s| {
+        add_scene(s, "", false, false);
+        s.add.opening = adding::Opening::Ask(switcher_core::Ask::Restart);
+    }),
+    ("add-saving", |s| {
+        add_scene(s, "Velvet Hour", true, false);
+        s.add.saving = true;
+    }),
     ("add-account", |s| add_scene(s, "Velvet Hour", true, false)),
     ("add-waiting", |s| {
         add_scene(s, "", false, false);
@@ -116,6 +162,19 @@ pub(crate) const SCENES: &[Scene] = &[
             r"C:\Users\you\AppData\Roaming\LeagueAccountSwitcher\accounts.json isn't a saved-accounts file this version can read. Saving is off so the file isn't overwritten."
                 .into(),
         );
+    }),
+    ("switch-preparing", |s| {
+        sample_profiles(s);
+        s.switcher.begin(&AccountId("p2".into()), Mode::SignIn);
+    }),
+    ("switch-long", |s| {
+        sample_profiles(s);
+        s.accounts[0].alias = Some("W".repeat(profile::ALIAS_MAX));
+        s.accounts[0].game_name = "W".repeat(16);
+        s.accounts[0].tag_line = "WWWWW".into();
+        let id = AccountId("p0".into());
+        s.switcher.begin(&id, Mode::SignIn);
+        s.switcher.settle(&id, Outcome::SignIn);
     }),
     ("switch-working", |s| {
         sample_profiles(s);
