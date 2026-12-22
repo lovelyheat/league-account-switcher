@@ -130,6 +130,7 @@ impl State {
             return;
         }
         self.removing = None;
+        self.renaming = None;
         let generation = self.add.generation.wrapping_add(1);
         self.add = AddFlow { open: true, generation, ..AddFlow::default() };
         self.next_probe = None;
@@ -171,9 +172,8 @@ impl State {
             return;
         }
         let Detection::Ready(found) = self.detection() else { return };
-        let alias = self.add.alias.text.trim();
-        if alias.chars().count() > profile::ALIAS_MAX || alias.chars().any(char::is_control) {
-            self.add.error = Some(format!("Keep the nickname to {} characters or fewer.", profile::ALIAS_MAX));
+        if let Err(e) = profile::clean_alias(&self.add.alias.text) {
+            self.add.error = Some(e.message());
             return;
         }
         self.add.saving = true;

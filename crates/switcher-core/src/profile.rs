@@ -60,6 +60,15 @@ pub fn parse_riot_id(raw: &str) -> Result<(String, String), DraftError> {
     Ok((name.to_owned(), tag.to_owned()))
 }
 
+/// A nickname as it is saved: trimmed, and none when blank.
+pub fn clean_alias(raw: &str) -> Result<Option<String>, DraftError> {
+    let alias = raw.trim();
+    if alias.chars().count() > ALIAS_MAX || alias.chars().any(char::is_control) {
+        return Err(DraftError::AliasLength);
+    }
+    Ok((!alias.is_empty()).then(|| alias.to_owned()))
+}
+
 fn same_riot_id(a: &Account, name: &str, tag: &str) -> bool {
     let fold = |s: &str| s.trim().to_lowercase();
     fold(&a.game_name) == fold(name) && fold(&a.tag_line) == fold(tag)
@@ -80,11 +89,7 @@ pub fn validate(draft: &Draft, saved: &[Account]) -> Result<Validated, DraftErro
         .find(|r| r.code.eq_ignore_ascii_case(draft.region.trim()))
         .map(|r| r.code.to_owned())
         .ok_or(DraftError::NoRegion)?;
-    let alias = draft.alias.trim();
-    if alias.chars().count() > ALIAS_MAX || alias.chars().any(char::is_control) {
-        return Err(DraftError::AliasLength);
-    }
-    Ok(Validated { game_name, tag_line, region, alias: (!alias.is_empty()).then(|| alias.to_owned()) })
+    Ok(Validated { game_name, tag_line, region, alias: clean_alias(&draft.alias)? })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

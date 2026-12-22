@@ -386,7 +386,7 @@ fn cards_keep_region_and_record_and_stay_inside_themselves_at_every_width() {
                 assert!(within(e.rect, card.rect), "{} escapes {at}", e.path);
             }
             let rank = keyed("rank").unwrap();
-            for action in [format!("switch/{}", a.id.0), format!("remove/{}", a.id.0)] {
+            for action in ["switch", "rename", "remove"].map(|k| format!("{k}/{}", a.id.0)) {
                 assert!(apart(keyed(&action).unwrap().rect, rank.rect), "{action} overlaps the rank {at}");
             }
             let spoken = rank.accessible_name.clone().unwrap_or_default();
@@ -732,6 +732,48 @@ mod switching {
         tap(&mut rt, &format!("remove/{euw}/yes"));
         assert!(shows(&rt, "No saved accounts yet"));
         assert!(element(&rt, "add-first").focused);
+    }
+
+    #[test]
+    fn a_nickname_can_be_added_changed_and_cleared_later() {
+        let path = scratch("rename");
+        let mut rt = app_at(&path, Arc::new(Fake::installed()), 860.0);
+        add(&mut rt, "Paper Crane#ORI", "EUW", "Main");
+        add(&mut rt, "Northwind#KR1", "KR", "");
+        let (id, other) = (id_of(&rt, "Paper Crane#ORI"), id_of(&rt, "Northwind#KR1"));
+        let open = format!("rename/{id}");
+        let saved = |id: &str| {
+            let all = ProfileStore::at(&path).1.unwrap();
+            all.into_iter().find(|a| a.id.0 == id).unwrap().alias
+        };
+
+        tap(&mut rt, &open);
+        assert!(element(&rt, &format!("{open}/field")).focused);
+        type_text(&mut rt, "Climb");
+        press(&mut rt, Key::Escape);
+        assert!(rt.state.renaming.is_none() && shows(&rt, "Main"), "Escape keeps the old nickname");
+        assert!(element(&rt, &open).focused);
+
+        tap(&mut rt, &open);
+        type_text(&mut rt, " Climb ");
+        press(&mut rt, Key::Enter);
+        assert!(shows(&rt, "Climb"), "typing replaces the old nickname");
+        assert_eq!(saved(&id).as_deref(), Some("Climb"));
+
+        tap(&mut rt, &open);
+        press(&mut rt, Key::Backspace);
+        tap(&mut rt, &format!("{open}/save"));
+        assert_eq!(saved(&id), None, "an empty field clears it");
+        assert!(shows(&rt, "Paper Crane"));
+
+        let open = format!("rename/{other}");
+        tap(&mut rt, &open);
+        type_text(&mut rt, &"x".repeat(profile::ALIAS_MAX + 1));
+        tap(&mut rt, &format!("{open}/save"));
+        assert!(element(&rt, &format!("{open}/error")).text.unwrap().contains("32 characters"));
+        assert_eq!(saved(&other), None);
+        tap(&mut rt, &format!("remove/{id}"));
+        assert!(rt.state.renaming.is_none(), "one card asks at a time");
     }
 
     #[test]

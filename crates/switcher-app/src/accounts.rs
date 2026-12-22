@@ -40,7 +40,7 @@ pub(crate) fn accounts_page(s: &State, t: &Theme, today: Day, now: i64, (width, 
         Some(footer) if !s.accounts.is_empty() => page.child(footer),
         _ => page,
     };
-    if s.removing.is_some() || s.add.open || s.switcher.flow().is_some() {
+    if s.removing.is_some() || s.renaming.is_some() || s.add.open || s.switcher.flow().is_some() {
         page.on_escape(State::escape_list)
     } else {
         page
@@ -273,6 +273,17 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
     );
     let remove = if busy { remove } else { remove.on_press(move |s: &mut State, tx: &mut Tx| s.ask_remove(&rid, tx)) };
 
+    let nid = a.id.clone();
+    let rename = icon_button(
+        format!("rename/{}", a.id.0),
+        &glyphs::PENCIL,
+        &format!("Change the nickname of {}", a.riot_id()),
+        true,
+        t,
+    )
+    .on_press(move |s: &mut State, tx: &mut Tx| s.open_rename(&nid, tx));
+    let tools = row().child(rename).child(remove);
+
     let card = row()
         .key(format!("account/{}", a.id.0))
         .role("listitem")
@@ -289,8 +300,10 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
         .border(1.0, if target { t.accent } else { t.line });
     if s.removing.as_ref() == Some(&a.id) {
         card.child(identity).child(switching::remove_strip(a, signed_in, t))
+    } else if let Some(edit) = s.renaming.as_ref().filter(|r| r.id == a.id) {
+        card.child(identity).child(renaming::strip(edit, a, t))
     } else if narrow {
-        card.child(identity.w_full().child(remove))
+        card.child(identity.w_full().child(tools))
             .child(row().w_full().gap(14.0).items_center().child(ranked).child(switch))
     } else {
         card.child(identity).child(
@@ -302,7 +315,7 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
                 .shrink()
                 .min_w(0.0)
                 .child(ranked)
-                .child(row().gap(8.0).child(switch).child(remove)),
+                .child(row().gap(8.0).child(switch).child(tools)),
         )
     }
 }

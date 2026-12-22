@@ -13,6 +13,7 @@ mod adding;
 mod alerts;
 mod clock;
 mod data;
+mod renaming;
 mod riot;
 mod scenes;
 mod settings;
@@ -178,6 +179,7 @@ struct State {
     add_job: Latest<Result<(), riot::Stop>>,
     save_job: Latest<adding::Captured>,
     removing: Option<AccountId>,
+    renaming: Option<renaming::Rename>,
     notice: Option<ListNotice>,
     launcher: Arc<dyn Launcher>,
     sessions: Arc<SessionStore>,
@@ -258,6 +260,7 @@ impl State {
             add_job: Latest::default(),
             save_job: Latest::default(),
             removing: None,
+            renaming: None,
             notice: None,
             launcher: services.launcher,
             sessions: services.sessions,
@@ -516,6 +519,11 @@ fn poll(s: &mut State, _: f64, tx: &mut Tx) -> bool {
     changed
 }
 
+/// The id `build.rs` embeds the exe's icon under. Windows shows it on the taskbar, in its
+/// previews and in Alt+Tab.
+#[cfg(target_os = "windows")]
+const ICON_RESOURCE: u16 = 1;
+
 const ICON_PNG: &[u8] = include_bytes!("../assets/app-icon.png");
 
 const EMBLEM_PNGS: [(Option<Tier>, &[u8]); 11] = [
@@ -616,6 +624,8 @@ fn main() {
     if !rune::is_headless() && !rune::single_instance(prefs::APP_ID) {
         return;
     }
+    #[cfg(target_os = "windows")]
+    rune::set_app_icon_resource(ICON_RESOURCE);
     let state = State::new();
     let scheme = state.prefs.values.theme;
     let mut app = App::new_with(spec(), move || state)

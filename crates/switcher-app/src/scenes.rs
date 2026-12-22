@@ -107,6 +107,10 @@ pub(crate) const SCENES: &[Scene] = &[
         sample_profiles(s);
         s.removing = Some(AccountId("p1".into()));
     }),
+    ("rename", |s| {
+        sample_profiles(s);
+        s.edit_nickname(&AccountId("p0".into()));
+    }),
     ("load-error", |s| {
         s.load_error = Some(
             r"C:\Users\you\AppData\Roaming\LeagueAccountSwitcher\accounts.json isn't a saved-accounts file this version can read. Saving is off so the file isn't overwritten."

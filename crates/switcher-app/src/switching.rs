@@ -48,6 +48,7 @@ impl State {
     }
 
     pub fn ask_remove(&mut self, id: &AccountId, tx: &mut Tx) {
+        self.renaming = None;
         self.removing = Some(id.clone());
         tx.focus(format!("remove/{}/keep", id.0), true);
     }
@@ -348,6 +349,8 @@ impl State {
     pub fn escape_list(&mut self, tx: &mut Tx) {
         if self.removing.is_some() {
             self.keep(tx);
+        } else if self.renaming.is_some() {
+            self.cancel_rename(tx);
         } else if self.add.open {
             self.cancel_add(tx);
         } else if self.switcher.flow().is_some() {
