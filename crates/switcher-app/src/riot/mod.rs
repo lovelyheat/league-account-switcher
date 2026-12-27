@@ -439,6 +439,14 @@ impl System {
         }
     }
 
+    /// Clears readable sign-ins a killed app, this one or the earlier Windows app, left beside
+    /// Riot's file. Only safe while no other copy of the app runs.
+    pub fn clear_unfinished(&self) {
+        if let (Some(dir), Some(stem)) = (self.file.parent(), self.file.file_stem().and_then(|s| s.to_str())) {
+            crate::data::store::clear_unfinished(dir, Some(stem));
+        }
+    }
+
     /// `None` when Windows won't say which session this is: without that filter the command would
     /// reach other signed-in users' programs.
     fn tool(&self, exe: &str) -> Option<std::process::Command> {
@@ -503,10 +511,12 @@ impl Host for System {
     }
 
     fn write(&self, bytes: &[u8]) -> io::Result<()> {
+        self.clear_unfinished();
         crate::data::store::write_atomic(&self.file, bytes)
     }
 
     fn clear(&self) -> io::Result<()> {
+        self.clear_unfinished();
         for path in [self.file.clone(), self.file.with_extension("yaml.bak")] {
             match std::fs::remove_file(path) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),

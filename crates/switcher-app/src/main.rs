@@ -123,6 +123,12 @@ impl Services {
             Some(dir) => SessionStore::at(dir.join(sessions::DIR)),
             None => SessionStore::memory(),
         };
+        let riot = riot::System::new();
+        if let Some(dir) = &dir {
+            store::clear_unfinished(dir, None);
+        }
+        sessions.clear_unfinished();
+        riot.clear_unfinished();
         Services {
             prefs: PrefStore::new(file),
             credentials: Credentials::system(),
@@ -132,7 +138,7 @@ impl Services {
             loaded,
             launcher: Arc::new(launcher::System),
             sessions: Arc::new(sessions),
-            riot: Arc::new(riot::System::new()),
+            riot: Arc::new(riot),
             windows_app: std::env::var_os("LOCALAPPDATA")
                 .map(|d| std::path::PathBuf::from(d).join("LeagueAccountSwitcher"))
                 .filter(|d| d.join("accounts.json").is_file()),

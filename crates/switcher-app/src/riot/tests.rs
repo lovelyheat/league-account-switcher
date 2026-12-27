@@ -140,6 +140,31 @@ fn the_real_host_uses_riots_own_file() {
 }
 
 #[test]
+fn a_readable_sign_in_left_by_a_killed_app_is_cleared() {
+    let dir = crate::data::sessions::tests::scratch("riot-unfinished");
+    std::fs::create_dir_all(&dir).unwrap();
+    let host = System { file: dir.join("RiotGamesPrivateSettings.yaml"), ..System::new() };
+    let old = format!("RiotGamesPrivateSettings.yaml.{}.tmp", "0a".repeat(16));
+    let leave = || {
+        for name in ["RiotGamesPrivateSettings.tmp-12-0", &old, "RiotClientSettings.tmp-12-0"] {
+            std::fs::write(dir.join(name), "left").unwrap();
+        }
+    };
+    let names = || {
+        let mut names: Vec<_> =
+            std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    };
+    leave();
+    super::Host::write(&host, b"new").unwrap();
+    assert_eq!(names(), ["RiotClientSettings.tmp-12-0", "RiotGamesPrivateSettings.yaml"], "Riot's own files stay");
+    leave();
+    super::Host::clear(&host).unwrap();
+    assert_eq!(names(), ["RiotClientSettings.tmp-12-0"]);
+}
+
+#[test]
 fn tasklist_rows_name_programs_without_exe() {
     let csv = "\"System Idle Process\",\"0\",\"Services\",\"0\",\"8 K\"\r\n\"Riot Client.exe\",\"10\",\"Console\",\"1\",\"9 K\"\r\n\"LEAGUE OF LEGENDS.EXE\",\"1\"\n";
     assert_eq!(parse_tasklist(csv), ["System Idle Process", "Riot Client", "LEAGUE OF LEGENDS"]);

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use switcher_core::AccountId;
 use switcher_core::session::Secret;
 
-use crate::data::store::write_atomic;
+use crate::data::store::{clear_unfinished, write_atomic};
 
 pub const DIR: &str = "sessions";
 const ENTROPY: &[u8] = b"LeagueAccountSwitcher.SessionStore.v1";
@@ -26,6 +26,13 @@ fn safe(id: &AccountId) -> bool {
 impl SessionStore {
     pub fn at(dir: impl Into<PathBuf>) -> SessionStore {
         SessionStore { dir: Some(dir.into()), memory: Default::default() }
+    }
+
+    /// Clears copies a killed app left half saved. Only safe while no other copy of the app runs.
+    pub fn clear_unfinished(&self) {
+        if let Some(dir) = &self.dir {
+            clear_unfinished(dir, None);
+        }
     }
 
     /// Keeps encrypted sign-ins in memory only: tests and headless runs.
@@ -124,6 +131,21 @@ impl SessionStore {
         })
     }
 
+    /// Deletes the saved sign-in, then runs `commit`. If either fails, the profile keeps both. An
+    /// id that can't name a saved sign-in has none to delete.
+    pub fn delete_with(&self, id: &AccountId, commit: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+        if !safe(id) {
+            return commit();
+        }
+        // A copy that can't be read can still be deleted.
+        let previous = self.sealed(id).ok().flatten();
+        self.delete(id)?;
+        commit().map_err(|e| match previous.map(|sealed| self.put(id, sealed)) {
+            Some(Err(r)) => format!("{e} Its saved sign-in couldn't be put back: {r}"),
+            _ => e,
+        })
+    }
+
     /// Copies an already-encrypted file the Windows app saved, after checking it decrypts.
     pub fn import_sealed(&self, id: &AccountId, sealed: &[u8]) -> Result<(), String> {
         let plain = Secret::new(switcher_win::unprotect(sealed, ENTROPY)?);
@@ -200,5 +222,28 @@ pub mod tests {
         assert!(!store.has(&id("p2")), "nothing was there, so nothing is left");
         store.save_with(&id("p1"), &new, || Ok(())).unwrap();
         assert_eq!(store.load(&id("p1")).unwrap(), Some(new), "an unreadable copy can be replaced");
+    }
+
+    #[test]
+    fn removal_deletes_the_sign_in_first_and_puts_it_back_if_the_profile_stays() {
+        let dir = scratch("remove");
+        let store = SessionStore::at(&dir);
+        let secret = Secret::new(b"kept".to_vec());
+        store.save(&id("p1"), &secret).unwrap();
+        let during = || {
+            assert!(!dir.join("p1.bin").exists(), "gone before the profile is");
+            Err("full disk".to_owned())
+        };
+        assert_eq!(store.delete_with(&id("p1"), during), Err("full disk".into()));
+        assert_eq!(store.load(&id("p1")).unwrap(), Some(secret));
+
+        // A folder where the file should be: Windows refuses to delete it.
+        fs::create_dir_all(dir.join("p2.bin")).unwrap();
+        let blocked = store.delete_with(&id("p2"), || panic!("the profile must stay"));
+        assert!(blocked.unwrap_err().starts_with("Couldn't delete the saved sign-in"));
+
+        store.delete_with(&id("p1"), || Ok(())).unwrap();
+        assert!(!store.has(&id("p1")));
+        store.delete_with(&id("..\\x"), || Ok(())).unwrap();
     }
 }

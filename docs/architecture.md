@@ -47,7 +47,7 @@ A profile is a Riot ID, a region, an optional nickname of up to 32 characters, a
 
 An account already saved, matched by PUUID or, for a profile without one, by Riot ID, is updated rather than duplicated, and it keeps its nickname unless a new one is given. Saving reads the sign-in file again and refuses if it changed accounts in the meantime. **Sign in to another account** saves the current sign-in to its profile, closes Riot and League, clears the sign-in file and opens Riot Client on its sign-in screen, so nobody signs out. It asks first if a match is running or if the signed-in account isn't saved.
 
-The trash button asks first, in place on the card, with focus on **Cancel**, and deletes the profile's saved sign-in with it. Escape keeps the profile.
+The trash button asks first, in place on the card, with focus on **Cancel**, and deletes the profile's saved sign-in before the profile, so a deletion Windows refuses can be tried again. It never deletes the earlier Windows app's copy, but names the folder when there is one. Escape keeps the profile.
 
 Profiles live in `%APPDATA%\LeagueAccountSwitcher\accounts.json`, beside `prefs.json`. Each change is written to a new sibling file, flushed and renamed over the old one; if that fails the list stays as it was. If `accounts.json` exists but can't be read, a banner says so and saving stays off so the file is never overwritten.
 
@@ -57,7 +57,7 @@ Earlier builds kept their data in `%APPDATA%\LeagueAccountSwitcher.RunePrototype
 
 ## Saved sign-ins
 
-Riot Client keeps a "Stay signed in" sign-in in `%LOCALAPPDATA%\Riot Games\Riot Client\Data\RiotGamesPrivateSettings.yaml`. The app saves a copy per profile in `sessions\<id>.bin`, encrypted with Windows DPAPI for the current user, with the same entropy as the earlier Windows app, so its sign-ins import unchanged. Sign-ins never leave the PC, and no password is ever seen. The bytes are held in `session::Secret`, which never prints and is zeroed on drop. The only `unsafe` code is the DPAPI and session-id calls in `switcher-win`.
+Riot Client keeps a "Stay signed in" sign-in in `%LOCALAPPDATA%\Riot Games\Riot Client\Data\RiotGamesPrivateSettings.yaml`. The app saves a copy per profile in `sessions\<id>.bin`, encrypted with Windows DPAPI for the current user, with the same entropy as the earlier Windows app, so its sign-ins import unchanged. Files are written to a temporary sibling and renamed into place. For Riot's own file that sibling is readable, so `store::clear_unfinished` deletes any that a killed app left, at launch and before the file is written or cleared. Sign-ins never leave the PC, and no password is ever seen. The bytes are held in `session::Secret`, which never prints and is zeroed on drop. The only `unsafe` code is the DPAPI and session-id calls in `switcher-win`.
 
 `session::parse` reads only whether the file holds a sign-in, its PUUID (a `sub` cookie, a PSL `sub`, or the `sub` claim of the `id_token`) and its region.
 

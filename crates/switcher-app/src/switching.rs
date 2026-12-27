@@ -11,6 +11,7 @@ use switcher_core::switch::{Ask, Begin, Mode, Outcome, Step};
 use switcher_core::{Account, AccountId, list};
 
 use crate::State;
+use crate::data::sessions::{self, SessionStore};
 use crate::riot;
 use crate::ui::controls::{self, Tone, button};
 use crate::ui::glyphs;
@@ -70,20 +71,24 @@ impl State {
             return;
         }
         let next = self.accounts.iter().filter(|a| a.id != id).cloned().collect();
-        match self.commit(next) {
+        let old_copy = if self.has_old_copy(&id) { format!(" {OLD_COPY}") } else { String::new() };
+        let sessions = self.sessions.clone();
+        match sessions.delete_with(&id, || self.commit(next)) {
             Ok(()) => {
                 self.removing = None;
                 self.switcher.forget(&id);
-                self.notice = Some(match self.sessions.delete(&id) {
-                    Ok(()) => ListNotice::Done(format!(
-                        "Removed {name} and its saved sign-in from this PC. The Riot account is unchanged."
-                    )),
-                    Err(e) => ListNotice::Failed(format!("Removed {name}, but {e}")),
-                });
+                self.notice = Some(ListNotice::Done(format!(
+                    "Removed {name} and its saved sign-in from this app. The Riot account is unchanged.{old_copy}"
+                )));
                 tx.focus(if self.accounts.is_empty() { "add-first" } else { "add-account" }, true);
             }
-            Err(e) => self.notice = Some(ListNotice::Failed(e)),
+            Err(e) => self.notice = Some(ListNotice::Failed(format!("{name} wasn't removed. {e}"))),
         }
+    }
+
+    /// Whether the earlier Windows app still holds a sign-in for this profile.
+    pub fn has_old_copy(&self, id: &AccountId) -> bool {
+        self.windows_app.as_ref().is_some_and(|dir| SessionStore::at(dir.join(sessions::DIR)).has(id))
     }
 
     /// The profile last switched to, which a switch saves the live sign-in against when Riot's
@@ -304,7 +309,7 @@ impl State {
             rune_json::parse_owned(&text).map_err(|_| "The Windows app's accounts file isn't readable.".to_owned())?;
         let records = root.as_array().ok_or("The Windows app's accounts file isn't readable.")?;
         let mut next = self.accounts.clone();
-        let mut signed = 0;
+        let mut copied = Vec::new();
         let added_before = next.len();
         for r in records {
             let field = |k: &str| r.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
@@ -337,15 +342,19 @@ impl State {
             if let Ok(sealed) = std::fs::read(dir.join("sessions").join(format!("{}.bin", id.0)))
                 && self.sessions.import_sealed(&id, &sealed).is_ok()
             {
-                signed += 1;
+                copied.push(id.clone());
             }
             next.push(a);
         }
         let added = next.len() - added_before;
         if added > 0 {
-            self.commit(next)?;
+            self.commit(next).inspect_err(|_| {
+                for id in &copied {
+                    self.sessions.delete(id).ok();
+                }
+            })?;
         }
-        Ok((added, signed))
+        Ok((added, copied.len()))
     }
 
     /// Escape closes whatever is open on the list, innermost first.
@@ -366,13 +375,18 @@ impl State {
     }
 }
 
+const OLD_COPY: &str =
+    r"The older Windows app still has its own copy of the sign-in, in %LOCALAPPDATA%\LeagueAccountSwitcher.";
+
 /// The card's actions while removal waits for a yes. Cancel comes first and has focus.
-pub fn remove_strip(a: &Account, has_sign_in: bool, t: &Theme) -> El {
-    let body = if has_sign_in {
-        "This removes the profile and its saved sign-in from this PC. Your Riot account is unaffected."
-    } else {
-        "This removes the profile from this PC. Your Riot account is unaffected."
-    };
+pub fn remove_strip(a: &Account, has_sign_in: bool, has_old_copy: bool, t: &Theme) -> El {
+    let what = if has_sign_in { "the profile and its saved sign-in" } else { "the profile" };
+    let mut body = format!(
+        "This removes {what} from this app. It doesn't sign you out of Riot Client or change your Riot account."
+    );
+    if has_old_copy {
+        body = format!("{body} {OLD_COPY}");
+    }
     col()
         .key(format!("remove/{}/confirm", a.id.0))
         .role("group")

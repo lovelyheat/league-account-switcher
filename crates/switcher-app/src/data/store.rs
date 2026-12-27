@@ -205,6 +205,32 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     written
 }
 
+/// Deletes what an atomic write left in `dir` when the app was killed or the PC lost power before
+/// the rename: this app's temporary files and the earlier Windows app's. `stem` limits it to one
+/// file's. A file that can't be deleted now is tried again next time.
+pub fn clear_unfinished(dir: &Path, stem: Option<&str>) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let ours = stem.is_none_or(|s| name.strip_prefix(s).is_some_and(|rest| rest.starts_with('.')));
+        if ours && is_unfinished(name) {
+            fs::remove_file(entry.path()).ok();
+        }
+    }
+}
+
+/// `<stem>.tmp-<pid>-<n>`, or the earlier Windows app's `<file>.<32 hex digits>.tmp`.
+fn is_unfinished(name: &str) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if let Some((_, rest)) = name.rsplit_once(".tmp-") {
+        return rest.split_once('-').is_some_and(|(pid, n)| digits(pid) && digits(n));
+    }
+    name.strip_suffix(".tmp")
+        .and_then(|n| n.rsplit_once('.'))
+        .is_some_and(|(_, id)| id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 /// A new profile id, unique among `taken`.
 pub fn new_id(taken: &[Account], now_nanos: u128) -> AccountId {
     let mut n = now_nanos;
@@ -280,6 +306,30 @@ mod tests {
         let err = store.save(&[profile("a", "Paper Crane#ORI", "EUW", "")]).unwrap_err();
         assert!(err.starts_with("Couldn't save your accounts"), "{err}");
         assert_eq!(fs::read_to_string(&blocker).unwrap(), "file");
+    }
+
+    #[test]
+    fn only_unfinished_writes_are_cleared() {
+        let path = scratch("unfinished");
+        let dir = path.parent().unwrap();
+        let old = format!("accounts.json.{}.tmp", "0a".repeat(16));
+        let kept = ["accounts.json", "p1.bin", "notes.tmp", "a.tmp-1", "a.tmp-1-x", "a.tmp--1", "x.0a0a.tmp"];
+        for name in kept.iter().copied().chain(["accounts.tmp-12-0", "p1.tmp-12-3", &old]) {
+            fs::write(dir.join(name), "x").unwrap();
+        }
+        let names = || {
+            let mut n: Vec<_> =
+                fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+            n.sort();
+            n
+        };
+        clear_unfinished(dir, Some("accounts"));
+        assert!(names().contains(&"p1.tmp-12-3".to_owned()), "another file's is left when a stem is given");
+        clear_unfinished(dir, None);
+        let mut kept = kept.map(str::to_owned).to_vec();
+        kept.sort();
+        assert_eq!(names(), kept);
+        clear_unfinished(&dir.join("missing"), None);
     }
 
     #[test]

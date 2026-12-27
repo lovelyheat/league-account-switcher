@@ -333,7 +333,7 @@ pub(crate) fn account_card(s: &State, t: &Theme, a: &Account, today: Day, now: i
         .fill(if target { t.surface_selected } else { t.surface })
         .border(1.0, if target { t.accent } else { t.line });
     if s.removing.as_ref() == Some(&a.id) {
-        card.child(identity).child(switching::remove_strip(a, signed_in, t))
+        card.child(identity).child(switching::remove_strip(a, signed_in, s.has_old_copy(&a.id), t))
     } else if let Some(edit) = s.renaming.as_ref().filter(|r| r.id == a.id) {
         card.child(identity).child(renaming::strip(edit, a, t))
     } else if narrow {

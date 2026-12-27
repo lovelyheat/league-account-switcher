@@ -32,6 +32,7 @@ The switcher's data folder is `%APPDATA%\LeagueAccountSwitcher`. The relative pa
 | Profile icons | `cache\icons\` | The switcher saves unencrypted PNG files. |
 | Optional Riot Developer API key | Windows Credential Manager under `LeagueAccountSwitcher/riot-api-key` | Windows protects the key for your user. The switcher keeps it out of both JSON files. |
 | Start with Windows, if you turn it on | The `LeagueAccountSwitcher` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` | It holds only the path of the executable and `--tray`. |
+| The sign-in being restored, while a switch writes it | A temporary file beside Riot Client's own | It is readable, like Riot's file, and is renamed into place at once. If the switcher is killed or the PC loses power at that moment, the file stays until the switcher next starts or changes a sign-in. |
 | Riot Client's active sign-in | `%LOCALAPPDATA%\Riot Games\Riot Client\Data\RiotGamesPrivateSettings.yaml` | Riot controls this file. The switcher restores it in Riot's own format. |
 
 ## What the switcher sends
@@ -48,7 +49,7 @@ The switcher identifies itself as `LeagueAccountSwitcher/1.0` in its internet re
 
 ## Delete saved data
 
-To remove one profile and its saved sign-in, select the trash icon and confirm Remove. This leaves your Riot account and the current Riot Client session alone.
+To remove one profile and its saved sign-in, select the trash icon and confirm Remove. The sign-in is deleted first. If Windows won't delete it, the profile stays so you can try again. Removing doesn't sign you out of Riot Client or cancel the sign-in with Riot. For a profile imported from the earlier Windows app, that app's own encrypted copy stays, and the switcher says so.
 
 To clear all profiles, settings and cached icons, open Settings, choose Advanced and remove the Riot API key if you saved one. Turn off Start with Windows if you use it. Choose Exit from the tray icon and delete `%APPDATA%\LeagueAccountSwitcher`. If you used a prototype, also delete `%APPDATA%\LeagueAccountSwitcher.RunePrototype`. Import leaves the earlier app's files in `%LOCALAPPDATA%\LeagueAccountSwitcher`. Delete that folder only if you also want to erase the earlier app's data.
 

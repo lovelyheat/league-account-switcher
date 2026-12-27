@@ -1091,6 +1091,45 @@ mod switching {
 
         rt.update(|s, tx| s.import_windows_app(tx.wall_time()));
         assert_eq!(rt.state.accounts.len(), 3, "a second import adds nothing");
+
+        let id = AccountId("1f8fa8b15a324db995a19c0dbcd51b07".into());
+        tap(&mut rt, &format!("remove/{}", id.0));
+        tap(&mut rt, &format!("remove/{}/yes", id.0));
+        assert!(!rt.state.sessions.has(&id));
+        let said = element(&rt, "list-notice").text.unwrap();
+        assert!(said.contains(r"%LOCALAPPDATA%\LeagueAccountSwitcher"), "{said}");
+        assert!(win.join("sessions").join(format!("{}.bin", id.0)).exists(), "only named, never deleted");
+        let bad = rt.state.accounts.iter().find(|a| a.riot_id() == "Bad#ID1").unwrap().id.clone();
+        rt.update(|s, tx| {
+            s.ask_remove(&bad, tx);
+            s.confirm_remove(tx);
+        });
+        assert_eq!(rt.state.accounts.len(), 1, "a profile that can't hold a sign-in can still go");
+
+        let (profiles, loaded) = ProfileStore::unavailable();
+        let services = Services { profiles, loaded, windows_app: Some(win), ..Services::offline() };
+        let mut state = State::with(SystemTime::now(), TimeZone::system(), services);
+        state.import_windows_app(SystemTime::now());
+        assert!(state.accounts.is_empty() && !state.sessions.has(&id), "a failed import leaves no sign-in behind");
+    }
+
+    #[test]
+    fn an_account_stays_listed_when_its_sign_in_cant_be_deleted() {
+        let dir = scratch("remove-blocked").parent().unwrap().join("sessions");
+        let services = Services { sessions: Arc::new(SessionStore::at(&dir)), ..Services::offline() };
+        let mut rt = runtime_at(State::with(SystemTime::now(), TimeZone::system(), services), 860.0, 640.0);
+        add(&mut rt, "Paper Crane#ORI", "EUW", "Main");
+        let id = id_of(&rt, "Paper Crane#ORI");
+        // A folder where the file should be: Windows refuses to delete it as a file.
+        let file = dir.join(format!("{}.bin", id));
+        std::fs::create_dir_all(&file).unwrap();
+        tap(&mut rt, &format!("remove/{}", id));
+        tap(&mut rt, &format!("remove/{}/yes", id));
+        assert_eq!(rt.state.accounts.len(), 1);
+        assert!(element(&rt, "list-notice").text.unwrap().starts_with("Paper Crane#ORI wasn't removed."));
+        std::fs::remove_dir(&file).unwrap();
+        tap(&mut rt, &format!("remove/{}/yes", id));
+        assert!(rt.state.accounts.is_empty(), "trying again works");
     }
 
     /// Running clients that answer with whatever the test last set.
