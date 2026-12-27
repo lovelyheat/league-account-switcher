@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="art.css">
+<style>
+  /* The decay badge as the app draws it. render.ps1 passes the text and colour. */
+  span {
+    display: inline-block; height: 28px; padding: 0 11px; border-radius: 7px;
+    font-size: 15px; font-weight: 600; line-height: 28px; white-space: nowrap;
+  }
+  .ok { background: #203428; color: #93d3a8; }
+  .warning { background: #3a3122; color: #e6c383; }
+  .urgent { background: #3b2325; color: #f0a9a9; }
+  .unknown { background: #2a2c30; color: #b5bac2; }
+</style>
+<span></span>
+<script>
+  const query = new URLSearchParams(location.search);
+  const badge = document.querySelector("span");
+  badge.textContent = query.get("text");
+  badge.className = query.get("kind");
+</script>

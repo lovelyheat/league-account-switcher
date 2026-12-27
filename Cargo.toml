@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/switcher-core", "crates/switcher-win", "crates/switcher-app"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+switcher-core = { path = "crates/switcher-core" }
+switcher-win = { path = "crates/switcher-win" }
+# Rune is pre-release. Pin one `dev` revision and bump it deliberately.
+rune = { git = "https://github.com/anomalyco/rune", rev = "916a158fc4b5f99784fc7a3c992f4734f0e991bd" }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "916a158fc4b5f99784fc7a3c992f4734f0e991bd" }
+rune-http = { git = "https://github.com/anomalyco/rune", rev = "916a158fc4b5f99784fc7a3c992f4734f0e991bd" }
+rune-update = { git = "https://github.com/anomalyco/rune", rev = "916a158fc4b5f99784fc7a3c992f4734f0e991bd", default-features = false, features = ["net"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2

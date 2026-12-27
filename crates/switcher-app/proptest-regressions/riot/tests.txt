@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc c641d620de2f7b5f83d25a48653418d8e5603f3ff26e16ce265d0ed6af5f258a # shrinks to saved = [Some(NoSub(0)), None, None], recorded = [Some(0), None, None], live = None, on_close = None, on_kill = None, running = false, game = false, exits = false, current = None, close_match = false, restart = false, discard_any = None, lock_ms = 0
+cc eafff39a312a6e6a86fccea00d7ae438eee1f7b115ba8ffe7621034cfcc110dd # shrinks to saved = [Some(Of(0, 0)), None, None], recorded = [None, Some(0), None], live = NoSub(0), on_close = None, on_kill = None, running = false, game = false, exits = false, current = Some(1), close_match = false, restart = false, discard_any = None, lock_ms = 0
+cc 7798cea13e8c9e64bf59c40528448bd83980e20d8b0c82b156e6cf4c961fb251 # shrinks to saved = [Some(Of(0, 0)), None, None], recorded = [None, None, None], live = Of(1, 0), on_close = None, on_kill = None, running = false, game = false, exits = false, current = Some(1), close_match = false, restart = false, discard_any = None, lock_ms = 0

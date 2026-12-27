@@ -1,0 +1,30 @@
+/* The dark theme from crates/switcher-app/src/ui/theme.rs. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../../crates/switcher-app/assets/fonts/DMSans-Variable.ttf");
+  font-weight: 100 1000;
+}
+:root {
+  --titlebar: #121314;
+  --bg: #161718;
+  --surface: #1e1f21;
+  --field: #242528;
+  --line: #303236;
+  --text: #ecedef;
+  --dim: #a8acb2;
+  --accent: #6fa3ec;
+  --on-accent: #0e1522;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: transparent; overflow: hidden; }
+/* Its own layer, so Edge smooths text in grey and not in colour. */
+body > * { will-change: transform; }
+body { font: 400 15px/1.3 "DM Sans", sans-serif; color: var(--text); }
+
+/* A real screenshot of the app, with rounded corners. */
+.shot { position: relative; width: max-content; overflow: hidden; }
+.shot img { display: block; }
+.shot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.window { border-radius: 10px; }
+.window::after { box-shadow: inset 0 0 0 1px var(--line); }
+.part { border-radius: 12px; }
